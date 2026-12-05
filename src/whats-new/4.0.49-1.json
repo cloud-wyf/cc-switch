@@ -1,0 +1,19 @@
+{
+  "version": "4.0.49-1",
+  "items": [
+    {
+      "type": "new",
+      "zh": "同步上游 4.0.48，新增客户端支持和使用教程",
+      "zh-TW": "同步上游 4.0.48，新增用戶端支援和使用教學",
+      "en": "Merged upstream 4.0.48 with more clients and a guided tour",
+      "ja": "上流 4.0.48 を統合し、対応クライアントと操作ガイドを追加"
+    },
+    {
+      "type": "fix",
+      "zh": "修复 Codex 当前配置损坏时无法切换供应商",
+      "zh-TW": "修復 Codex 目前設定損壞時無法切換供應商",
+      "en": "Codex can switch providers even when the current provider config is unreadable",
+      "ja": "Codex の現在の設定が壊れていてもプロバイダーを切り替え可能に"
+    }
+  ]
+}
