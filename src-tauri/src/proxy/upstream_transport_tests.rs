@@ -43,6 +43,7 @@ async fn script_forwarding_updates_host_and_content_length_on_the_wire() {
     })
     .unwrap();
     let transport = UpstreamTransport {
+        deadline: None,
         preserve_exact_header_case: true,
         extensions: http::Extensions::new(),
         request_is_streaming: false,
@@ -72,4 +73,28 @@ fn script_transport_rejects_non_http_urls() {
         body: String::new(),
     })
     .is_err());
+}
+
+#[tokio::test]
+async fn shared_transport_respects_an_expired_deadline_before_connecting() {
+    for preserve_exact_header_case in [false, true] {
+        let transport = UpstreamTransport {
+            deadline: Some(tokio::time::Instant::now() - Duration::from_secs(1)),
+            preserve_exact_header_case,
+            extensions: http::Extensions::new(),
+            request_is_streaming: true,
+            non_streaming_timeout: Duration::from_secs(600),
+            streaming_first_byte_timeout: Duration::from_secs(30),
+        };
+        assert_eq!(transport.header_timeout(), Duration::ZERO);
+        let result = transport
+            .send(UpstreamRequest {
+                url: "http://127.0.0.1:1".into(),
+                method: http::Method::POST,
+                headers: http::HeaderMap::new(),
+                body: b"{}".to_vec(),
+            })
+            .await;
+        assert!(matches!(result, Err(ProxyError::Timeout(_))));
+    }
 }

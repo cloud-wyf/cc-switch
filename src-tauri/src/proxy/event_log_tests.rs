@@ -1,7 +1,7 @@
 use super::*;
 use crate::app_config::AppType;
 use crate::provider::ProviderMeta;
-use crate::proxy::{server::ProxyServer, ProxyConfig};
+use crate::proxy::{server::ProxyServer, types::ProxyConfig};
 use axum::{
     routing::{any, post},
     Router,

@@ -16,6 +16,7 @@ import {
   KeyRound,
   Layers,
   LayoutGrid,
+  Puzzle,
   Route,
   ScrollText,
   Server,
@@ -29,7 +30,7 @@ import type { GlobalPage, SettingsSection, View } from "@/lib/navigation";
 import { isAppPage } from "@/lib/navigation";
 import { SkillsIcon } from "@/components/BrandIcons";
 import { useUpdate } from "@/contexts/UpdateContext";
-import { sidebarWidth, useSidebarCollapsed } from "@/hooks/useSidebarCollapsed";
+import { useSidebarCollapsed } from "@/hooks/useSidebarCollapsed";
 import { useMoneyFormat } from "@/hooks/useMoneyFormat";
 import { useSettingsQuery } from "@/lib/query";
 import {
@@ -45,6 +46,7 @@ import { useSidebarStatus, type AppNavStatus } from "@/hooks/useSidebarStatus";
 import { HoverTip } from "@/components/ui/hover-tip";
 import { DRAG_REGION_ATTR, DRAG_REGION_STYLE, isMac } from "@/lib/platform";
 import { cn } from "@/lib/utils";
+import type { TourAnchor } from "@/components/OnboardingTour";
 import ccswitchLogo from "@/assets/icons/logo.svg";
 import { APP_DISPLAY_NAME, AppGlyph } from "./AppGlyph";
 
@@ -68,15 +70,15 @@ interface SidebarProps {
 type DirectoryProps = SidebarProps & { collapsed: boolean };
 
 /**
- * 主导航（v7）：顶条 44 → 应用列表（唯一滚动的区域）→ 全局功能（贴底）→ 底栏「应用 · 设置」。
- * 进入设置后整条侧栏换成设置目录。收起时是 72px 的图标轨；
+ * 主导航（v7）：顶条 44 → 应用列表（唯一滚动的区域）→ 全局 6 项（贴底）→ 底栏「应用 · 设置」。
+ * 进入设置后整条侧栏换成设置目录。收起时按界面密度收成紧凑 / 舒适图标轨（见 useSidebarCollapsed）；
  * 展开 / 收起时宽度一步到位，边缘的滑动由盖板的 transform 动画画出（见 useSidebarCollapsed），文字不换行、被裁掉而不是挤成两行。
  * 收起时各行只剩图标，名字由 HoverTip 从右侧报；展开时文字可见，不再挂提示。
  */
 export function Sidebar(props: SidebarProps) {
   const { t } = useTranslation();
   const navRef = useRef<HTMLElement>(null);
-  const { collapsed, toggle } = useSidebarCollapsed(navRef);
+  const { collapsed, toggle, width } = useSidebarCollapsed(navRef);
   const { view } = props;
   const inSettings = view === "settings";
 
@@ -87,7 +89,7 @@ export function Sidebar(props: SidebarProps) {
       className={cn(
         "relative flex h-full shrink-0 flex-col overflow-hidden whitespace-nowrap border-e border-border bg-sidebar text-body text-fg-1",
       )}
-      style={{ width: sidebarWidth(collapsed) }}
+      style={{ width }}
     >
       <a
         href="#main-content"
@@ -275,7 +277,8 @@ function MainDirectory({
     alert?: string;
   }[] = [
     { page: "mcp", label: "MCP", icon: Server },
-    { page: "skills", label: "Skills", icon: SkillsIcon },
+    { page: "skills", label: t("nav.skills"), icon: SkillsIcon },
+    { page: "plugins", label: t("nav.plugins"), icon: Puzzle },
     { page: "prompts", label: t("nav.prompts"), icon: BookOpen },
     { page: "sessions", label: t("nav.sessions"), icon: History },
     {
@@ -327,6 +330,7 @@ function MainDirectory({
         <div
           role="group"
           aria-label={t("nav.appsGroup")}
+          data-tour="apps"
           className="flex shrink-0 flex-col"
         >
           {apps.map((app) => (
@@ -345,7 +349,7 @@ function MainDirectory({
       <div
         className={cn(
           "h-px shrink-0 bg-border",
-          collapsed ? "mx-[18px] my-1.5" : "mx-4 mb-1.5 mt-0.5",
+          collapsed ? "mx-auto my-1.5 w-rail-item" : "mx-4 mb-1.5 mt-0.5",
         )}
       />
 
@@ -372,6 +376,7 @@ function MainDirectory({
                 trailing={item.trailing}
                 trailingLabel={item.trailingLabel}
                 alert={item.alert}
+                tourAnchor={`nav-${item.page}` as TourAnchor}
                 onClick={() => onSelectPage(item.page)}
               />
             ))}
@@ -383,7 +388,7 @@ function MainDirectory({
       <div
         className={cn(
           "my-1.5 h-px shrink-0 bg-border",
-          collapsed ? "mx-[18px]" : "mx-4",
+          collapsed ? "mx-auto w-rail-item" : "mx-4",
         )}
       />
 
@@ -404,6 +409,7 @@ function MainDirectory({
             appsUpdateAvailable ? t("nav.appsHasUpdate") : t("nav.appsTitle")
           }
           dot={appsUpdateAvailable}
+          tourAnchor="nav-apps"
           onClick={() => onSelectPage("apps")}
         />
         <NavItem
@@ -415,6 +421,7 @@ function MainDirectory({
           title={hasUpdate ? t("nav.settingsHasUpdate") : t("nav.settings")}
           dot={hasUpdate}
           dotTone="success"
+          tourAnchor="nav-settings"
           onClick={() => onSelectPage("settings")}
         />
       </div>
@@ -486,7 +493,7 @@ function AppNavItem({
           aria-label={tip}
           aria-current={selected ? "page" : undefined}
           className={cn(
-            "mx-auto flex h-8 w-12 shrink-0 items-center justify-center rounded-control transition-colors hover:bg-subtle",
+            "mx-auto flex h-8 w-rail-item shrink-0 items-center justify-center rounded-control transition-colors hover:bg-subtle",
             selected && "bg-selected hover:bg-selected",
           )}
         >
@@ -575,6 +582,7 @@ function NavItem({
   dot = false,
   dotTone = "neutral",
   endDot = false,
+  tourAnchor,
   onClick,
 }: {
   collapsed: boolean;
@@ -596,6 +604,8 @@ function NavItem({
   dotTone?: "neutral" | "success";
   /** 圆点放在行尾（设置目录里的「关于」），而不是图标角上 */
   endDot?: boolean;
+  /** 使用教程圈这一项时找它用 */
+  tourAnchor?: TourAnchor;
   onClick: () => void;
 }) {
   const ring = selected ? "border-selected" : "border-sidebar";
@@ -646,8 +656,9 @@ function NavItem({
           onClick={onClick}
           aria-label={title ?? accessibleName}
           aria-current={selected ? "page" : undefined}
+          data-tour={tourAnchor}
           className={cn(
-            "mx-auto flex h-8 w-12 shrink-0 items-center justify-center rounded-control transition-colors hover:bg-subtle",
+            "mx-auto flex h-8 w-rail-item shrink-0 items-center justify-center rounded-control transition-colors hover:bg-subtle",
             selected && "bg-selected hover:bg-selected",
           )}
         >
@@ -676,6 +687,7 @@ function NavItem({
         onClick={onClick}
         aria-label={trailingLabel ? accessibleName : undefined}
         aria-current={selected ? "page" : undefined}
+        data-tour={tourAnchor}
         className={cn(
           "flex h-nav-row shrink-0 items-center gap-2 rounded-control px-2 text-start transition-colors hover:bg-subtle",
           // 底栏两项按各自文字分宽度：「Apps」这类短词不必占满一半，长词（Optionen、Настройки）才放得下

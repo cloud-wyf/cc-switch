@@ -67,3 +67,6 @@ impl RequestForwarder {
         Ok((response, outbound_model))
     }
 }
+
+#[cfg(test)]
+pub(super) use super::super::upstream_transport::is_stale_system_proxy_refusal;

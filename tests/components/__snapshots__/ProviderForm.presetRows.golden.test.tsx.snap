@@ -41,10 +41,10 @@ exports[`ProviderForm 预设新增行金标 > claude > DeepSeek 1`] = `
       "env": {
         "ANTHROPIC_AUTH_TOKEN": "sk-golden-test",
         "ANTHROPIC_BASE_URL": "https://api.deepseek.com/anthropic",
-        "ANTHROPIC_DEFAULT_HAIKU_MODEL": "deepseek-flash[1M]",
-        "ANTHROPIC_DEFAULT_OPUS_MODEL": "deepseek-flash[1M]",
-        "ANTHROPIC_DEFAULT_SONNET_MODEL": "deepseek-flash[1M]",
-        "ANTHROPIC_MODEL": "deepseek-flash[1M]",
+        "ANTHROPIC_DEFAULT_HAIKU_MODEL": "deepseek-flash[1m]",
+        "ANTHROPIC_DEFAULT_OPUS_MODEL": "deepseek-flash[1m]",
+        "ANTHROPIC_DEFAULT_SONNET_MODEL": "deepseek-flash[1m]",
+        "ANTHROPIC_MODEL": "deepseek-flash[1m]",
         "CLAUDE_CODE_AUTO_MODE_SERVER": "0",
       },
     },
@@ -107,10 +107,10 @@ exports[`ProviderForm 预设新增行金标 > claude > MiniMax 1`] = `
       "env": {
         "ANTHROPIC_AUTH_TOKEN": "sk-golden-test",
         "ANTHROPIC_BASE_URL": "https://api.minimax.cn/anthropic",
-        "ANTHROPIC_DEFAULT_HAIKU_MODEL": "MiniMax-M3.1-Flash[1M]",
-        "ANTHROPIC_DEFAULT_OPUS_MODEL": "MiniMax-M3[1M]",
-        "ANTHROPIC_DEFAULT_SONNET_MODEL": "MiniMax-M3.1-Flash[1M]",
-        "ANTHROPIC_MODEL": "MiniMax-M3.1-Flash[1M]",
+        "ANTHROPIC_DEFAULT_HAIKU_MODEL": "MiniMax-M3.1-Flash[1m]",
+        "ANTHROPIC_DEFAULT_OPUS_MODEL": "MiniMax-M4[1m]",
+        "ANTHROPIC_DEFAULT_SONNET_MODEL": "MiniMax-M4[1m]",
+        "ANTHROPIC_MODEL": "MiniMax-M4[1m]",
         "CLAUDE_CODE_AUTO_COMPACT_WINDOW": "1000000",
         "CLAUDE_CODE_AUTO_MODE_SERVER": "0",
       },
@@ -140,10 +140,10 @@ exports[`ProviderForm 预设新增行金标 > claude > Zhipu GLM 1`] = `
       "env": {
         "ANTHROPIC_AUTH_TOKEN": "sk-golden-test",
         "ANTHROPIC_BASE_URL": "https://open.bigmodel.cn/api/anthropic",
-        "ANTHROPIC_DEFAULT_HAIKU_MODEL": "glm-5.3[1M]",
-        "ANTHROPIC_DEFAULT_OPUS_MODEL": "glm-5.3[1M]",
-        "ANTHROPIC_DEFAULT_SONNET_MODEL": "glm-5.3[1M]",
-        "ANTHROPIC_MODEL": "glm-5.3[1M]",
+        "ANTHROPIC_DEFAULT_HAIKU_MODEL": "glm-5.3[1m]",
+        "ANTHROPIC_DEFAULT_OPUS_MODEL": "glm-5.3[1m]",
+        "ANTHROPIC_DEFAULT_SONNET_MODEL": "glm-5.3[1m]",
+        "ANTHROPIC_MODEL": "glm-5.3[1m]",
         "CLAUDE_CODE_AUTO_MODE_SERVER": "0",
       },
     },
@@ -226,8 +226,8 @@ exports[`ProviderForm 预设新增行金标 > codex > MiniMax 1`] = `
         "OPENAI_API_KEY": "sk-golden-test",
       },
       "config": "model_provider = "custom"
-model = "MiniMax-M3.1-Flash"
-model_reasoning_effort = "high"
+model = "MiniMax-M4"
+model_reasoning_effort = "max"
 
 [model_providers.custom]
 name = "minimax"
@@ -236,6 +236,25 @@ wire_api = "responses"
 requires_openai_auth = true",
       "modelCatalog": {
         "models": [
+          {
+            "baseInstructions": "You are Codex, a coding agent based on MiniMax-M4. You and the user share the same workspace and collaborate to achieve the user's goals.",
+            "contextWindow": 1000000,
+            "defaultReasoningLevel": "max",
+            "displayName": "MiniMax-M4",
+            "inputModalities": [
+              "text",
+              "image",
+            ],
+            "model": "MiniMax-M4",
+            "reasoningLevels": [
+              "low",
+              "medium",
+              "high",
+              "xhigh",
+              "max",
+            ],
+            "supportsParallelToolCalls": true,
+          },
           {
             "baseInstructions": "You are Codex, a coding agent based on MiniMax-M3.1-Flash. You and the user share the same workspace and collaborate to achieve the user's goals.",
             "contextWindow": 1000000,
@@ -251,21 +270,6 @@ requires_openai_auth = true",
               "high",
               "xhigh",
               "max",
-            ],
-            "supportsParallelToolCalls": true,
-          },
-          {
-            "baseInstructions": "You are Codex, a coding agent based on MiniMax-M3. You and the user share the same workspace and collaborate to achieve the user's goals.",
-            "contextWindow": 1000000,
-            "displayName": "MiniMax-M3",
-            "inputModalities": [
-              "text",
-              "image",
-            ],
-            "model": "MiniMax-M3",
-            "reasoningLevels": [
-              "none",
-              "high",
             ],
             "supportsParallelToolCalls": true,
           },

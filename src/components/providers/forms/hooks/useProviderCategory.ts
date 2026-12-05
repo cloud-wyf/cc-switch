@@ -5,6 +5,7 @@ import {
   opencodeProviderPresets,
   openclawProviderPresets,
   hermesProviderPresets,
+  zcodeProviderPresets,
 } from "@/config/personalProviderPresets";
 import { useState, useEffect } from "react";
 import type { ProviderCategory } from "@/types";
@@ -48,7 +49,7 @@ export function useProviderCategory({
 
     // 从预设 ID 提取索引
     const match = selectedPresetId.match(
-      /^(claude|codex|gemini|opencode|openclaw|hermes)-(\d+)$/,
+      /^(claude|codex|gemini|opencode|openclaw|hermes|zcode)-(\d+)$/,
     );
     if (!match) return;
 
@@ -86,6 +87,11 @@ export function useProviderCategory({
       }
     } else if (type === "hermes" && appId === "hermes") {
       const preset = hermesProviderPresets[index];
+      if (preset) {
+        setCategory(preset.category || undefined);
+      }
+    } else if (type === "zcode" && appId === "zcode") {
+      const preset = zcodeProviderPresets[index];
       if (preset) {
         setCategory(preset.category || undefined);
       }

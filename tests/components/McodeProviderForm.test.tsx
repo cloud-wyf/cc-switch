@@ -204,7 +204,9 @@ describe("McodeProviderForm", () => {
     expect(saved.api).toBe("openai-completions");
     expect(saved.options.apiKey).toBe("test-key");
     expect(saved).not.toHaveProperty("npm");
-    expect(saved.models).toHaveProperty("MiniMax-M3");
+    expect(saved.models).toHaveProperty("MiniMax-M4");
+    expect(saved.models).toHaveProperty("MiniMax-M3.1-Flash");
+    expect(saved.models).not.toHaveProperty("MiniMax-M3");
     expect(submit.mock.calls[0][0].providerKey).toBe("cc-switch-mini-max");
   });
 
@@ -408,7 +410,10 @@ describe("McodeProviderForm", () => {
     expect(mcode.settingsConfig.options.baseURL).toBe(
       pi.settingsConfig.baseUrl,
     );
-    expect(Object.keys(mcode.settingsConfig.models)).toContain("MiniMax-M3");
+    expect(Object.keys(mcode.settingsConfig.models)).toEqual([
+      "MiniMax-M4",
+      "MiniMax-M3.1-Flash",
+    ]);
     expect(mcode.settingsConfig).not.toHaveProperty("compat");
     expect(pi.settingsConfig.models).toBeInstanceOf(Array);
     expect(

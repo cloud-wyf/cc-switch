@@ -15,6 +15,9 @@ import {
   copilotProviderPresets,
   workbuddyProviderPresets,
   universalProviderPresets,
+  codebuddyProviderPresets,
+  zcodeProviderPresets,
+  qoderProviderPresets,
 } from "@/config/personalProviderPresets";
 import { describe, expect, it } from "vitest";
 import { codexProviderPresets as upstreamCodex } from "@/config/codexProviderPresets";
@@ -105,6 +108,31 @@ describe("个人版预设约束", () => {
       for (const preset of personal) {
         const source = upstream.find((item) => item.name === preset.name)!;
         expect(preset.settingsConfig).toEqual(source.settingsConfig);
+      }
+    }
+  });
+
+  it("新客户端沿用个人厂商名单，不展示其他目录条目", () => {
+    expect(codebuddyProviderPresets.map((preset) => preset.name)).toEqual([
+      "CodeBuddy Official",
+      "DeepSeek",
+    ]);
+    expect(zcodeProviderPresets.map((preset) => preset.name)).toEqual([
+      "Moonshot Kimi",
+      "DeepSeek",
+      "BigModel API Key",
+      "Z.ai API Key",
+      "MiniMax",
+    ]);
+    expect(qoderProviderPresets.map((preset) => preset.name)).toEqual(retained);
+    for (const presets of [
+      codebuddyProviderPresets,
+      zcodeProviderPresets,
+      qoderProviderPresets,
+    ]) {
+      for (const preset of presets) {
+        expect(preset.partnerPromotionKey).toBeUndefined();
+        expect(preset.websiteUrl).not.toMatch(/[?&](aff|track_id|invite|ref)=/);
       }
     }
   });

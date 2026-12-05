@@ -1,3 +1,6 @@
+import { codebuddyProviderPresets as upstreamCodebuddy } from "./codebuddyProviderPresets";
+import { zcodeProviderPresets as upstreamZcode } from "./zcodeProviderPresets";
+import { qoderProviderPresets as upstreamQoder } from "./qoderProviderPresets";
 /** 自用名单与链接规则；上游目录保持原样，模型和协议参数随上游更新。 */
 import { providerPresets as upstreamClaude } from "./claudeProviderPresets";
 import { claudeDesktopProviderPresets as upstreamDesktop } from "./claudeDesktopProviderPresets";
@@ -118,3 +121,23 @@ export const universalProviderPresets = [
     isCustomTemplate: true,
   },
 ];
+
+export const codebuddyProviderPresets = retain(upstreamCodebuddy, [
+  "CodeBuddy Official",
+  ...RETAINED.filter((name) =>
+    upstreamCodebuddy.some((preset) => preset.name === name),
+  ),
+]);
+export const zcodeProviderPresets = retain(upstreamZcode, [
+  "Moonshot Kimi",
+  "DeepSeek",
+  "BigModel API Key",
+  "Z.ai API Key",
+  "MiniMax",
+]);
+export const qoderProviderPresets = retain(
+  upstreamQoder,
+  RETAINED.filter((name) =>
+    upstreamQoder.some((preset) => preset.name === name),
+  ),
+);
