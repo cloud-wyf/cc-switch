@@ -137,6 +137,13 @@ describe("AppsPage concurrent CLI upgrades", () => {
     expect(
       card("Claude Code").getByText("appsPage.progress.completed"),
     ).toBeInTheDocument();
+    act(() =>
+      onProgress?.({ stage: "running", output: "late installer output" }),
+    );
+    expect(
+      card("Claude Code").getByText("appsPage.progress.completed"),
+    ).toBeInTheDocument();
+    expect(screen.queryByText("late installer output")).not.toBeInTheDocument();
   });
 
   it("passes the selected network mode to the installer and locks it while running", async () => {

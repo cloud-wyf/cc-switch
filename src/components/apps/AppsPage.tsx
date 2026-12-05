@@ -88,7 +88,7 @@ import { ToolUpgradeConfirmDialog } from "@/components/settings/ToolUpgradeConfi
 import { ToolInstallRow } from "@/components/settings/ToolInstallRow";
 import { ToolErrorMessage } from "@/components/settings/ToolErrorMessage";
 import { ToolActionProgress } from "./ToolActionProgress";
-import type { ToolNetworkMode } from "@/lib/api/settings";
+import { ToolNetworkSelect } from "./ToolNetworkSelect";
 import { ToolUninstallConfirmDialog } from "./ToolUninstallConfirmDialog";
 import { ManualUninstallDialog } from "./ManualUninstallDialog";
 import {
@@ -710,33 +710,11 @@ export function AppsPage() {
         className="min-h-0 flex-1 overflow-y-auto scroll-stable"
       >
         <div ref={tableRef} className="px-6 pb-10 pt-4">
-          <div className="mb-3 flex flex-wrap items-center gap-2 text-caption text-fg-2">
-            <span>{t("appsPage.network.label")}</span>
-            <Select
-              value={tools.networkMode}
-              onValueChange={(value) =>
-                tools.setNetworkMode(value as ToolNetworkMode)
-              }
-              disabled={tools.isAnyBusy}
-            >
-              <SelectTrigger
-                className="h-7 w-[160px] text-caption"
-                aria-label={t("appsPage.network.label")}
-              >
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                {(["app", "direct", "inherit"] as const).map((mode) => (
-                  <SelectItem key={mode} value={mode}>
-                    {t(`appsPage.network.${mode}`)}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-            <HelpTip title={t("appsPage.network.label")}>
-              {t("appsPage.network.hint")}
-            </HelpTip>
-          </div>
+          <ToolNetworkSelect
+            value={tools.networkMode}
+            onChange={tools.setNetworkMode}
+            disabled={tools.isAnyBusy}
+          />
           <div
             className={cn(
               APP_ROW_GRID,

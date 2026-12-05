@@ -31,6 +31,71 @@ impl ToolLifecycleProgress {
     }
 }
 
+#[derive(Clone, Default)]
+pub(super) struct ToolExecution {
+    channel: Option<tauri::ipc::Channel<ToolLifecycleProgress>>,
+    network_mode: ToolNetworkMode,
+}
+
+impl ToolExecution {
+    pub fn new(
+        channel: tauri::ipc::Channel<ToolLifecycleProgress>,
+        network_mode: ToolNetworkMode,
+    ) -> Self {
+        Self {
+            channel: Some(channel),
+            network_mode,
+        }
+    }
+
+    pub fn configure_command(&self, command: &mut Command) {
+        configure_network(
+            command,
+            self.network_mode,
+            crate::proxy::http_client::get_current_proxy_url().as_deref(),
+        );
+        command
+            .env("npm_config_loglevel", "http")
+            .env("npm_config_progress", "false");
+    }
+
+    pub fn send(&self, stage: &'static str, output: Option<String>) {
+        if let Some(channel) = &self.channel {
+            let _ = channel.send(ToolLifecycleProgress { stage, output });
+        }
+    }
+
+    pub fn read_output(&self, pipe: impl Read, summary: &dyn Fn(String)) -> Vec<u8> {
+        drain_output(pipe, &|line| {
+            self.send("output", Some(line.clone()));
+            summary(line);
+        })
+        .unwrap_or_default()
+    }
+}
+
+#[cfg(not(target_os = "windows"))]
+pub(super) fn claude_npm_posix(tool: &str, real_target: &str) -> bool {
+    tool == "claude"
+        && real_target
+            .to_ascii_lowercase()
+            .contains("/node_modules/@anthropic-ai/claude-code/")
+}
+
+#[cfg(target_os = "windows")]
+pub(super) fn claude_npm_windows(tool: &str, bin_path: &str) -> bool {
+    use std::path::Path;
+    tool == "claude"
+        && matches!(
+            Path::new(bin_path).extension().and_then(|e| e.to_str()),
+            Some("cmd" | "ps1")
+        )
+        && Path::new(bin_path).parent().is_some_and(|dir| {
+            dir.join("node_modules/@anthropic-ai/claude-code/package.json")
+                .is_file()
+        })
+}
+
 const PROXY_KEYS: &[&str] = &[
     "HTTP_PROXY",
     "HTTPS_PROXY",

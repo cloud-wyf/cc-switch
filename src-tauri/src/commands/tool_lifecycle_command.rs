@@ -1322,9 +1322,8 @@ pub(super) fn anchored_command_from_paths(
     if is_brew_managed_path(real_target) {
         return package_command;
     }
-    if tool == "claude"
-        && real_lower.contains("/node_modules/@anthropic-ai/claude-code/")
-        && package_command.is_some()
+    if package_command.is_some()
+        && super::super::tool_lifecycle::claude_npm_posix(tool, real_target)
     {
         return package_command;
     }
@@ -1457,17 +1456,7 @@ pub(super) fn anchored_command_from_paths(
         }
     }
     let package_command = package_manager_anchored_command_from_paths(tool, bin_path);
-    // npm 安装的 Claude 直接升级同一处包；原生安装继续使用官方自更新。
-    if tool == "claude"
-        && package_command.is_some()
-        && matches!(
-            Path::new(bin_path).extension().and_then(|e| e.to_str()),
-            Some("cmd" | "ps1")
-        )
-        && Path::new(bin_path).parent().is_some_and(|dir| {
-            dir.join("node_modules/@anthropic-ai/claude-code/package.json")
-                .is_file()
-        })
+    if package_command.is_some() && super::super::tool_lifecycle::claude_npm_windows(tool, bin_path)
     {
         return package_command;
     }

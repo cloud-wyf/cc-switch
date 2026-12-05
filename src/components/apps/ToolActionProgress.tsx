@@ -1,6 +1,6 @@
 import { useEffect, useRef } from "react";
 import { useTranslation } from "react-i18next";
-import type { ToolProgress } from "./useToolManagement";
+import type { ToolProgress } from "./personalToolExecution";
 
 export function ToolActionProgress({ progress }: { progress: ToolProgress }) {
   const { t } = useTranslation();

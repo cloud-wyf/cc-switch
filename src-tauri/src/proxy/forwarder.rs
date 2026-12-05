@@ -8,6 +8,7 @@ mod endpoint;
 mod headers;
 mod managed_auth;
 mod opencode;
+mod personal;
 mod request_body;
 mod response_check;
 mod send;
@@ -55,7 +56,6 @@ use crate::{
 };
 use bytes::Bytes;
 use copilot::*;
-pub(crate) use diagnostics::map_reqwest_send_error;
 use diagnostics::*;
 use endpoint::*;
 use futures::StreamExt;
@@ -1448,52 +1448,12 @@ impl RequestForwarder {
     /// `outbound_model` 是最终发往上游的模型名（所有映射/改写之后）。
     /// `codex_upstream_format_out` 记下这次实际选中的 Codex 上游格式：成功时交给
     /// `finish_success`，失败时给整流判断用（Copilot 按模型逐次选协议，不能从静态配置推）。
-    async fn forward(
-        &self,
-        attempt: &Attempt<'_>,
-        body: Value,
-        original_body: Option<&ForwardBody>,
-        codex_upstream_format_out: &mut Option<CodexUpstreamFormat>,
-    ) -> Result<(ProxyResponse, Option<String>, Option<String>), ProxyError> {
-        let request_model = body
-            .get("model")
-            .and_then(Value::as_str)
-            .map(str::to_string)
-            .or_else(|| super::handler_context::extract_gemini_model_from_path(attempt.endpoint));
-        let log = attempt
-            .extensions
-            .get::<super::event_log::RequestTrace>()
-            .map(|trace| {
-                trace.start_attempt(
-                    attempt.app_type.as_str(),
-                    attempt.provider,
-                    &self.session_id,
-                    request_model.as_deref(),
-                    &body,
-                )
-            });
-        let result = self
-            .forward_inner(
-                attempt,
-                body,
-                original_body,
-                codex_upstream_format_out,
-                log.as_ref(),
-            )
-            .await;
-        if let (Some(log), Err(error)) = (&log, &result) {
-            log.failed(error);
-        }
-        result
-    }
-
     async fn forward_inner(
         &self,
         attempt: &Attempt<'_>,
         body: Value,
         original_body: Option<&ForwardBody>,
         codex_upstream_format_out: &mut Option<CodexUpstreamFormat>,
-        log: Option<&super::event_log::AttemptLog>,
     ) -> Result<(ProxyResponse, Option<String>, Option<String>), ProxyError> {
         let started = tokio::time::Instant::now();
         // A rectified body cannot be recovered from the original wire bytes.
@@ -1514,7 +1474,6 @@ impl RequestForwarder {
                 codex_upstream_format_out,
                 started,
                 &mut retry_auto,
-                log,
             )
             .await;
         if retry_auto {
@@ -1534,7 +1493,6 @@ impl RequestForwarder {
                 codex_upstream_format_out,
                 started,
                 &mut false,
-                log,
             )
             .await
         } else {
@@ -1549,7 +1507,6 @@ impl RequestForwarder {
         codex_upstream_format_out: &mut Option<CodexUpstreamFormat>,
         attempt_started: tokio::time::Instant,
         retry_auto: &mut bool,
-        log: Option<&super::event_log::AttemptLog>,
     ) -> Result<(ProxyResponse, Option<String>, Option<String>), ProxyError> {
         let Attempt {
             app_type,
@@ -2678,22 +2635,19 @@ impl RequestForwarder {
             is_copilot,
         );
 
-        let transport = super::upstream_transport::UpstreamTransport {
-            preserve_exact_header_case,
-            extensions: extensions.clone(),
-            request_is_streaming,
-            non_streaming_timeout: self.non_streaming_timeout,
-            streaming_first_byte_timeout: self.streaming_first_byte_timeout,
-            deadline: auto_deadline,
-        };
-        let request = super::upstream_transport::UpstreamRequest {
-            url: url.clone(),
-            method: method.clone(),
-            headers: ordered_headers,
-            body: body_bytes,
-        };
         let (mut response, script_model) = self
-            .send_upstream(provider, app_type, transport.clone(), request, log)
+            .send_upstream(
+                provider,
+                app_type,
+                &url,
+                method,
+                ordered_headers,
+                extensions,
+                body_bytes,
+                request_is_streaming,
+                preserve_exact_header_case,
+                auto_deadline,
+            )
             .await?;
         if script_model.is_some() {
             outbound_model = script_model;
@@ -2736,14 +2690,14 @@ impl RequestForwarder {
                     .send_upstream(
                         provider,
                         app_type,
-                        transport,
-                        super::upstream_transport::UpstreamRequest {
-                            url: url.clone(),
-                            method: method.clone(),
-                            headers: retry_headers,
-                            body: retry_bytes,
-                        },
-                        log,
+                        &url,
+                        method,
+                        retry_headers,
+                        extensions,
+                        retry_bytes,
+                        request_is_streaming,
+                        preserve_exact_header_case,
+                        auto_deadline,
                     )
                     .await?;
                 response = retried;

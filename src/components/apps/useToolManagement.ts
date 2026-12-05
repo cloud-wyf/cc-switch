@@ -14,14 +14,21 @@ import type {
   ToolInstallation,
   ToolInstallationOverview,
   ToolInstallationReport,
-  ToolLifecycleProgress,
-  ToolNetworkMode,
   ToolUninstallPlan,
 } from "@/lib/api/settings";
 import type { AppId } from "@/lib/api/types";
 import { extractErrorMessage } from "@/utils/errorUtils";
 import { isWindows } from "@/lib/platform";
 import { isUpdateAvailable } from "@/lib/version";
+import {
+  retainLatestVersions,
+  runToolExecution,
+  setToolNetworkMode,
+  startToolProgress,
+  updateToolProgress,
+  useToolExecution,
+} from "./personalToolExecution";
+export type { ToolProgress } from "./personalToolExecution";
 
 /**
  * 「应用」页的安装 / 升级 / 卸载逻辑。任务、确认队列和版本结果放在模块级的
@@ -341,22 +348,6 @@ interface ToolManagementState {
   batchAction: ToolLifecycleAction | null;
   /** 每个工具的安装分布（路径、来源、多处安装），页面打开时探测一次 */
   installReports: Partial<Record<ToolName, ToolInstallationOverview>> | null;
-  networkMode: ToolNetworkMode;
-  progress: Partial<Record<ToolName, ToolProgress>>;
-}
-
-export interface ToolProgress {
-  stage:
-    | ToolLifecycleProgress["stage"]
-    | "preflight"
-    | "confirming"
-    | "verifying"
-    | "completed"
-    | "warning"
-    | "failed"
-    | "cancelled";
-  logs: string[];
-  networkMode: ToolNetworkMode;
 }
 
 // 安装/升级不会随设置页卸载而结束。将任务、确认队列与版本结果一起保留在会话中，
@@ -368,8 +359,6 @@ let toolManagementState: ToolManagementState = {
   pendingUpgrades: [],
   batchAction: null,
   installReports: null,
-  networkMode: "app",
-  progress: {},
 };
 const toolManagementListeners = new Set<() => void>();
 const getToolManagementState = () => toolManagementState;
@@ -382,30 +371,6 @@ function subscribeToolManagement(listener: () => void) {
 function updateToolManagementState(update: Partial<ToolManagementState>) {
   toolManagementState = { ...toolManagementState, ...update };
   toolManagementListeners.forEach((listener) => listener());
-}
-
-function updateToolProgress(
-  tool: ToolName,
-  stage: ToolProgress["stage"],
-  output?: string | null,
-) {
-  const previous = toolManagementState.progress[tool];
-  if (!previous) return;
-  updateToolManagementState({
-    progress: {
-      ...toolManagementState.progress,
-      [tool]: {
-        ...previous,
-        stage,
-        logs: output
-          ? [
-              ...previous.logs,
-              ...output.split(/\r?\n/).map((line) => line.slice(0, 4096)),
-            ].slice(-120)
-          : previous.logs,
-      },
-    },
-  });
 }
 
 // 进度只记给仍在忙的工具：任务结束后迟到的输出不会让卡片重新出现进度。
@@ -615,9 +580,8 @@ export function useToolManagement(qoderTool: QoderTool = "qoder") {
     pendingUpgrades,
     batchAction,
     installReports,
-    networkMode,
-    progress,
   } = useSyncExternalStore(subscribeToolManagement, getToolManagementState);
+  const { networkMode, progress } = useToolExecution();
   useEffect(ensureToolProgressListener, []);
   const toolVersions = toolVersionsCache?.data ?? EMPTY_TOOL_VERSIONS;
   const pendingUpgrade = pendingUpgrades[0] ?? null;
@@ -697,21 +661,15 @@ export function useToolManagement(qoderTool: QoderTool = "qoder") {
           wslOverrides,
           options,
         );
-        const current = updated
-          .filter(
-            (tool) => latestToolVersionRequests.get(tool.name) === requestId,
-          )
-          .map((tool) =>
-            options?.localOnly
-              ? {
-                  ...tool,
-                  latest_version:
-                    toolManagementState.toolVersionsCache?.data.find(
-                      (cached) => cached.name === tool.name,
-                    )?.latest_version ?? null,
-                }
-              : tool,
-          );
+        const filtered = updated.filter(
+          (tool) => latestToolVersionRequests.get(tool.name) === requestId,
+        );
+        const current = options?.localOnly
+          ? retainLatestVersions(
+              filtered,
+              toolManagementState.toolVersionsCache?.data,
+            )
+          : filtered;
         if (current.length === 0) return [];
 
         return commitToolVersionResults(current, requestId);
@@ -948,28 +906,17 @@ export function useToolManagement(qoderTool: QoderTool = "qoder") {
 
       await Promise.all(
         toolNames.map(async (toolName) => {
-          let receiveProgress = true;
           try {
             const previousTool = toolVersionByName.get(toolName);
             const previousVersion = previousTool?.version ?? null;
             const previousLatestVersion = previousTool?.latest_version ?? null;
 
-            updateToolProgress(toolName, "queued");
-            await settingsApi.runToolLifecycleAction(
-              [toolName],
+            await runToolExecution(
+              toolName,
               action,
               wslOverrides,
-              {
-                networkMode:
-                  toolManagementState.progress[toolName]?.networkMode ?? "app",
-                uninstallPlan,
-                onProgress: (event) => {
-                  if (receiveProgress)
-                    updateToolProgress(toolName, event.stage, event.output);
-                },
-              },
+              uninstallPlan,
             );
-            receiveProgress = false;
             updateToolProgress(toolName, "verifying");
             if (action === "uninstall") {
               const nextReports = { ...toolManagementState.installReports };
@@ -1090,7 +1037,6 @@ export function useToolManagement(qoderTool: QoderTool = "qoder") {
               soft: false,
             });
           } finally {
-            receiveProgress = false;
             releaseTools([toolName]);
           }
         }),
@@ -1204,20 +1150,8 @@ export function useToolManagement(qoderTool: QoderTool = "qoder") {
           ...toolManagementState.busyTools,
           ...toolNames.map((name) => [name, action] as const),
         ]),
-        progress: {
-          ...toolManagementState.progress,
-          ...Object.fromEntries(
-            toolNames.map((name) => [
-              name,
-              {
-                stage: action === "install" ? "queued" : "preflight",
-                logs: [],
-                networkMode: toolManagementState.networkMode,
-              },
-            ]),
-          ),
-        },
       });
+      startToolProgress(toolNames, action);
       // 锁移交给 executeRun 或确认队列后，由其负责释放；入口只释放未移交的工具。
       let toolsToRelease = toolNames;
       // 全部升级即使只剩一个工具，也在预检和执行期间显示进度。
@@ -1356,8 +1290,7 @@ export function useToolManagement(qoderTool: QoderTool = "qoder") {
 
   return {
     networkMode,
-    setNetworkMode: (mode: ToolNetworkMode) =>
-      updateToolManagementState({ networkMode: mode }),
+    setNetworkMode: setToolNetworkMode,
     progress,
     toolVersionByName,
     installReports,

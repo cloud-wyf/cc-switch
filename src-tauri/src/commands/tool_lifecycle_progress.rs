@@ -4,6 +4,7 @@
 //! 排队等待；安装脚本又是静默执行的。没有这些事件时界面上只有转圈，用户分不清
 //! 「在下载一个 100 MB 的包」「排在别人后面」和「真卡住了」。
 
+use super::super::tool_lifecycle::ToolExecution;
 use crate::sync_utils::MutexExt;
 use regex::Regex;
 use serde::Serialize;
@@ -46,8 +47,7 @@ type Sink = Arc<dyn Fn(ToolLifecycleProgressPayload) + Send + Sync>;
 pub(super) struct ToolLifecycleProgress {
     tools: Vec<String>,
     sink: Sink,
-    channel: Option<tauri::ipc::Channel<super::super::tool_lifecycle::ToolLifecycleProgress>>,
-    network_mode: super::super::tool_lifecycle::ToolNetworkMode,
+    execution: ToolExecution,
 }
 
 impl ToolLifecycleProgress {
@@ -79,8 +79,7 @@ impl ToolLifecycleProgress {
         Self {
             tools: tools.iter().map(|tool| tool.to_string()).collect(),
             sink,
-            channel: None,
-            network_mode: Default::default(),
+            execution: ToolExecution::default(),
         }
     }
 
@@ -89,17 +88,8 @@ impl ToolLifecycleProgress {
         channel: tauri::ipc::Channel<super::super::tool_lifecycle::ToolLifecycleProgress>,
         mode: super::super::tool_lifecycle::ToolNetworkMode,
     ) -> Self {
-        self.channel = Some(channel);
-        self.network_mode = mode;
+        self.execution = ToolExecution::new(channel, mode);
         self
-    }
-
-    pub fn configure_network(&self, command: &mut Command) {
-        super::super::tool_lifecycle::configure_network(
-            command,
-            self.network_mode,
-            crate::proxy::http_client::get_current_proxy_url().as_deref(),
-        );
     }
 
     /// 测试用：不上报任何事件。
@@ -110,27 +100,20 @@ impl ToolLifecycleProgress {
 
     fn send(&self, stage: ToolLifecycleStage, line: Option<String>) {
         if stage != ToolLifecycleStage::Output {
-            self.send_channel(stage, line.clone());
+            self.execution.send(
+                match stage {
+                    ToolLifecycleStage::Queued => "queued",
+                    ToolLifecycleStage::Running => "running",
+                    ToolLifecycleStage::Output => "output",
+                },
+                line.clone(),
+            );
         }
         (self.sink)(ToolLifecycleProgressPayload {
             tools: self.tools.clone(),
             stage,
             line,
         });
-    }
-
-    fn send_channel(&self, stage: ToolLifecycleStage, line: Option<String>) {
-        if let Some(channel) = &self.channel {
-            let stage = match stage {
-                ToolLifecycleStage::Queued => "queued",
-                ToolLifecycleStage::Running => "running",
-                ToolLifecycleStage::Output => "output",
-            };
-            let _ = channel.send(super::super::tool_lifecycle::ToolLifecycleProgress {
-                stage,
-                output: line,
-            });
-        }
     }
 
     pub fn queued(&self) {
@@ -152,11 +135,7 @@ pub(super) fn run_with_progress(
     mut command: Command,
     progress: &ToolLifecycleProgress,
 ) -> std::io::Result<Output> {
-    progress.configure_network(&mut command);
-    // 完整日志显示 npm 请求耗时；仅覆盖这次子进程。
-    command
-        .env("npm_config_loglevel", "http")
-        .env("npm_config_progress", "false");
+    progress.execution.configure_command(&mut command);
     command
         .stdin(Stdio::null())
         .stdout(Stdio::piped())
@@ -201,14 +180,11 @@ fn read_lines(
     progress: &ToolLifecycleProgress,
     throttle: &LineThrottle,
 ) -> Vec<u8> {
-    super::super::tool_lifecycle::drain_output(pipe, &|line| {
-        // 完整日志逐行传送，摘要独立清洗、截断及节流。
-        progress.send_channel(ToolLifecycleStage::Output, Some(line.clone()));
+    progress.execution.read_output(pipe, &|line| {
         if let Some(summary) = clean_progress_line(&line) {
             throttle.offer(summary, progress);
         }
     })
-    .unwrap_or_default()
 }
 
 /// 去掉终端控制序列和不可见字符，过长截断；没有字母或数字的行（空行、纯框线）返回 `None`。
