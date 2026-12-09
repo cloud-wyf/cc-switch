@@ -6,6 +6,7 @@ import type { Settings } from "@/types";
 const mutateAsyncMock = vi.fn();
 const useSettingsQueryMock = vi.fn();
 const setAppConfigDirOverrideMock = vi.fn();
+const setAutoLaunchMock = vi.fn();
 const applyClaudePluginConfigMock = vi.fn();
 const applyClaudeOnboardingSkipMock = vi.fn();
 const clearClaudeOnboardingSkipMock = vi.fn();
@@ -67,6 +68,7 @@ vi.mock("@tanstack/react-query", async () => {
 
 vi.mock("@/lib/api", () => ({
   settingsApi: {
+    setAutoLaunch: (...args: unknown[]) => setAutoLaunchMock(...args),
     setAppConfigDirOverride: (...args: unknown[]) =>
       setAppConfigDirOverrideMock(...args),
     applyClaudePluginConfig: (...args: unknown[]) =>
@@ -149,6 +151,7 @@ describe("useSettings hook", () => {
     mutateAsyncMock.mockReset();
     useSettingsQueryMock.mockReset();
     setAppConfigDirOverrideMock.mockReset();
+    setAutoLaunchMock.mockReset();
     applyClaudePluginConfigMock.mockReset();
     applyClaudeOnboardingSkipMock.mockReset();
     clearClaudeOnboardingSkipMock.mockReset();
@@ -192,6 +195,7 @@ describe("useSettings hook", () => {
 
     mutateAsyncMock.mockResolvedValue(true);
     setAppConfigDirOverrideMock.mockResolvedValue(true);
+    setAutoLaunchMock.mockResolvedValue(true);
     applyClaudePluginConfigMock.mockResolvedValue(true);
     applyClaudeOnboardingSkipMock.mockResolvedValue(true);
     clearClaudeOnboardingSkipMock.mockResolvedValue(true);
@@ -201,6 +205,83 @@ describe("useSettings hook", () => {
     // 默认将 queryClient 缓存对齐到 serverSettings，既有断言的 "prev === data" 语义保持不变
     getQueryDataMock.mockImplementation(() => serverSettings);
   });
+
+  it.each(["auto", "manual"])(
+    "%s save registers auto-launch before persisting the enabled setting",
+    async (mode) => {
+      serverSettings.launchOnStartup = false;
+      const { result } = renderHook(() => useSettings());
+      await act(async () => {
+        if (mode === "auto") {
+          await result.current.autoSaveSettings({ launchOnStartup: true });
+        } else {
+          await result.current.saveSettings({ launchOnStartup: true });
+        }
+      });
+      expect(setAutoLaunchMock).toHaveBeenCalledWith(true);
+      expect(setAutoLaunchMock.mock.invocationCallOrder[0]).toBeLessThan(
+        mutateAsyncMock.mock.invocationCallOrder[0],
+      );
+      expect(mutateAsyncMock).toHaveBeenCalledWith(
+        expect.objectContaining({ launchOnStartup: true }),
+      );
+    },
+  );
+
+  it.each(["auto", "manual"])(
+    "%s save keeps auto-launch disabled when registration fails",
+    async (mode) => {
+      serverSettings.launchOnStartup = false;
+      setAutoLaunchMock.mockRejectedValueOnce(new Error("registration failed"));
+      const { result } = renderHook(() => useSettings());
+      await act(async () => {
+        const save =
+          mode === "auto"
+            ? result.current.autoSaveSettings({ launchOnStartup: true })
+            : result.current.saveSettings({ launchOnStartup: true });
+        await expect(save).rejects.toThrow("registration failed");
+      });
+      expect(mutateAsyncMock).not.toHaveBeenCalled();
+      expect(settingsFormMock.updateSettings).toHaveBeenCalledWith({
+        launchOnStartup: false,
+      });
+      expect(toastSuccessMock).not.toHaveBeenCalled();
+    },
+  );
+
+  it("uses the current cache when disabling auto-launch before a rerender", async () => {
+    serverSettings.launchOnStartup = false;
+    getQueryDataMock.mockReturnValue({
+      ...serverSettings,
+      launchOnStartup: true,
+    });
+    const { result } = renderHook(() => useSettings());
+    await act(async () => {
+      await result.current.autoSaveSettings({ launchOnStartup: false });
+    });
+    expect(setAutoLaunchMock).toHaveBeenCalledWith(false);
+  });
+
+  it.each(["auto", "manual"])(
+    "%s save restores auto-launch when settings persistence fails",
+    async (mode) => {
+      serverSettings.launchOnStartup = false;
+      mutateAsyncMock.mockRejectedValueOnce(new Error("save failed"));
+      const { result } = renderHook(() => useSettings());
+      await act(async () => {
+        const save =
+          mode === "auto"
+            ? result.current.autoSaveSettings({ launchOnStartup: true })
+            : result.current.saveSettings({ launchOnStartup: true });
+        await expect(save).rejects.toThrow("save failed");
+      });
+      expect(setAutoLaunchMock.mock.calls).toEqual([[true], [false]]);
+      expect(settingsFormMock.updateSettings).toHaveBeenCalledWith({
+        launchOnStartup: false,
+      });
+      expect(toastSuccessMock).not.toHaveBeenCalled();
+    },
+  );
 
   it("auto-saves and applies Claude onboarding skip when toggled on", async () => {
     serverSettings = {

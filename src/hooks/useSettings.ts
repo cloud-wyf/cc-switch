@@ -191,6 +191,42 @@ export function useSettings(options?: UseSettingsOptions): UseSettingsResult {
     [t],
   );
 
+  const saveWithAutoLaunch = useCallback(
+    async (payload: Settings) => {
+      const previousAutoLaunch =
+        queryClient.getQueryData<Settings>(["settings"])?.launchOnStartup ??
+        data?.launchOnStartup ??
+        false;
+      const autoLaunch = payload.launchOnStartup;
+      const autoLaunchChanged =
+        autoLaunch !== undefined && autoLaunch !== previousAutoLaunch;
+
+      if (autoLaunchChanged) {
+        try {
+          await settingsApi.setAutoLaunch(autoLaunch);
+        } catch (error) {
+          updateSettings({ launchOnStartup: previousAutoLaunch });
+          throw error;
+        }
+      }
+
+      try {
+        await saveMutation.mutateAsync(payload);
+      } catch (error) {
+        if (autoLaunchChanged) {
+          try {
+            await settingsApi.setAutoLaunch(previousAutoLaunch);
+          } catch (rollbackError) {
+            console.error("Failed to restore auto-launch:", rollbackError);
+          }
+          updateSettings({ launchOnStartup: previousAutoLaunch });
+        }
+        throw error;
+      }
+    },
+    [data?.launchOnStartup, queryClient, saveMutation, updateSettings],
+  );
+
   // 即时保存设置（用于 General 标签页的实时更新）
   // 保存基础配置 + 独立的系统 API 调用（开机自启）
   const autoSaveSettings = useCallback(
@@ -222,25 +258,7 @@ export function useSettings(options?: UseSettingsOptions): UseSettingsResult {
           "settings",
         ])?.enableClaudePluginIntegration;
 
-        // 保存到配置文件
-        await saveMutation.mutateAsync(payload);
-
-        // 如果开机自启状态改变，调用系统 API
-        if (
-          payload.launchOnStartup !== undefined &&
-          payload.launchOnStartup !== data?.launchOnStartup
-        ) {
-          try {
-            await settingsApi.setAutoLaunch(payload.launchOnStartup);
-          } catch (error) {
-            console.error("Failed to update auto-launch:", error);
-            toast.error(
-              t("settings.autoLaunchFailed", {
-                defaultValue: "设置开机自启失败",
-              }),
-            );
-          }
-        }
+        await saveWithAutoLaunch(payload);
 
         // Claude Code 初次安装确认：开=写入 hasCompletedOnboarding=true；关=删除该字段
         // 仅在本次更新包含 skipClaudeOnboarding 时触发，避免其它自动保存误触发
@@ -308,7 +326,14 @@ export function useSettings(options?: UseSettingsOptions): UseSettingsResult {
         throw error;
       }
     },
-    [data, queryClient, saveMutation, settings, syncClaudePluginIfChanged, t],
+    [
+      data,
+      queryClient,
+      saveWithAutoLaunch,
+      settings,
+      syncClaudePluginIfChanged,
+      t,
+    ],
   );
 
   // 完整保存设置（用于 Advanced 标签页的手动保存）
@@ -341,28 +366,11 @@ export function useSettings(options?: UseSettingsOptions): UseSettingsResult {
           "settings",
         ])?.enableClaudePluginIntegration;
 
-        await saveMutation.mutateAsync(payload);
+        await saveWithAutoLaunch(payload);
 
         await settingsApi.setAppConfigDirOverride(sanitizedAppDir ?? null);
         // 基准值换成刚存的：设置页不卸载，下次比较和「需要重启」都只跟真正没保存的改动走
         commitAppConfigDir(sanitizedAppDir);
-
-        // 只在开机自启状态真正改变时调用系统 API
-        if (
-          payload.launchOnStartup !== undefined &&
-          payload.launchOnStartup !== data?.launchOnStartup
-        ) {
-          try {
-            await settingsApi.setAutoLaunch(payload.launchOnStartup);
-          } catch (error) {
-            console.error("Failed to update auto-launch:", error);
-            toast.error(
-              t("settings.autoLaunchFailed", {
-                defaultValue: "设置开机自启失败",
-              }),
-            );
-          }
-        }
 
         // Claude Code 初次安装确认：开=写入 hasCompletedOnboarding=true；关=删除该字段
         const prevSkipClaudeOnboarding = data?.skipClaudeOnboarding ?? false;
@@ -482,7 +490,7 @@ export function useSettings(options?: UseSettingsOptions): UseSettingsResult {
       data,
       initialAppConfigDir,
       queryClient,
-      saveMutation,
+      saveWithAutoLaunch,
       settings,
       setRequiresRestart,
       syncClaudePluginIfChanged,
