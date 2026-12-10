@@ -240,5 +240,17 @@
       "show": "显示输入的 Token",
       "hide": "隐藏输入的 Token"
     }
+  },
+  "upstreamUpdate": {
+    "title": "上游源码更新",
+    "baseline": "当前已同步上游：v{{version}}",
+    "available": "上游发布了 v{{version}}",
+    "pending": "最新稳定版 v{{version}}，有 {{count}} 个版本尚未同步",
+    "reminder": "请评估拉取上游代码；所有未同步版本的发布说明见设置 → 关于。",
+    "upToDate": "没有更新的上游稳定版",
+    "unchecked": "尚未完成上游检查",
+    "failed": "上游检查失败：{{error}}。已有结果可能过期。",
+    "noNotes": "该版本未提供发布说明。",
+    "openRelease": "打开上游发布页"
   }
 }

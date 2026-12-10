@@ -7,8 +7,15 @@ import React, {
   useRef,
 } from "react";
 import { listen } from "@tauri-apps/api/event";
-import type { ReadyUpdate, UpdateInfo } from "../lib/updater";
-import { UPDATE_READY_EVENT, checkForUpdate } from "../lib/updater";
+import type { ReadyUpdate, UpdateInfo, UpstreamStatus } from "../lib/updater";
+import {
+  UPDATE_READY_EVENT,
+  UPSTREAM_UPDATE_EVENT,
+  checkForUpdate,
+  getUpstreamUpdateStatus,
+} from "../lib/updater";
+import { toast } from "../lib/toast";
+import i18n from "../i18n";
 import { settingsApi } from "../lib/api/settings";
 import { extractErrorMessage } from "../utils/errorUtils";
 import { notifyBackgroundTaskFailed } from "../lib/backgroundTaskNotice";
@@ -19,6 +26,8 @@ interface UpdateContextValue {
   updateInfo: UpdateInfo | null;
   isChecking: boolean;
   error: string | null;
+  upstreamStatus: UpstreamStatus | null;
+  hasUpstreamUpdate: boolean;
 
   // 提示状态
   isDismissed: boolean;
@@ -52,6 +61,9 @@ export function UpdateProvider({ children }: { children: React.ReactNode }) {
   const [updateInfo, setUpdateInfo] = useState<UpdateInfo | null>(null);
   const [isChecking, setIsChecking] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [upstreamStatus, setUpstreamStatus] = useState<UpstreamStatus | null>(
+    null,
+  );
   const [isDismissed, setIsDismissed] = useState(false);
 
   // 从 localStorage 读取已关闭的版本
@@ -98,6 +110,41 @@ export function UpdateProvider({ children }: { children: React.ReactNode }) {
       await refreshAutoUpdate();
     }
   }, [refreshAutoUpdate]);
+
+  useEffect(() => {
+    let disposed = false;
+    let unlisten: (() => void) | undefined;
+    const receive = (status: UpstreamStatus) => {
+      if (disposed) return;
+      setUpstreamStatus(status);
+      const latest = status.releases[0]?.version;
+      if (!latest || status.error) return;
+      const key = "ccswitch:upstream:notifiedVersion";
+      if (localStorage.getItem(key) === latest) return;
+      localStorage.setItem(key, latest);
+      toast.info(i18n.t("upstreamUpdate.available", { version: latest }), {
+        description: i18n.t("upstreamUpdate.reminder"),
+        duration: 12000,
+        closeButton: true,
+      });
+    };
+    listen<UpstreamStatus>(UPSTREAM_UPDATE_EVENT, (event) =>
+      receive(event.payload),
+    )
+      .then(async (fn) => {
+        if (disposed) {
+          fn();
+          return;
+        }
+        unlisten = fn;
+        receive(await getUpstreamUpdateStatus());
+      })
+      .catch((err) => console.error("读取上游更新状态失败:", err));
+    return () => {
+      disposed = true;
+      unlisten?.();
+    };
+  }, []);
 
   // 后台下载在后端进行：挂载时取一次（轻量模式下主窗口会重建），之后听下载完成的事件
   useEffect(() => {
@@ -245,6 +292,8 @@ export function UpdateProvider({ children }: { children: React.ReactNode }) {
     updateInfo: effectiveUpdateInfo,
     isChecking,
     error,
+    upstreamStatus,
+    hasUpstreamUpdate: !!upstreamStatus?.releases.length,
     isDismissed,
     dismissUpdate,
     checkUpdate,

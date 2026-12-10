@@ -222,7 +222,7 @@ function MainDirectory({
   const { t, i18n } = useTranslation();
   const { moneyShort } = useMoneyFormat();
   const { data: settings } = useSettingsQuery();
-  const { hasUpdate } = useUpdate();
+  const { hasUpdate, hasUpstreamUpdate } = useUpdate();
   const {
     appStatus,
     todayCost,
@@ -418,8 +418,14 @@ function MainDirectory({
           selected={false}
           icon={Settings}
           label={t("nav.settings")}
-          title={hasUpdate ? t("nav.settingsHasUpdate") : t("nav.settings")}
-          dot={hasUpdate}
+          title={
+            hasUpstreamUpdate
+              ? t("upstreamUpdate.reminder")
+              : hasUpdate
+                ? t("nav.settingsHasUpdate")
+                : t("nav.settings")
+          }
+          dot={hasUpdate || hasUpstreamUpdate}
           dotTone="success"
           tourAnchor="nav-settings"
           onClick={() => onSelectPage("settings")}
@@ -756,7 +762,7 @@ function SettingsDirectory({
   onExitSettings,
 }: DirectoryProps) {
   const { t } = useTranslation();
-  const { hasUpdate } = useUpdate();
+  const { hasUpdate, hasUpstreamUpdate } = useUpdate();
   const { data: version } = useQuery({
     queryKey: ["app-version"],
     queryFn: () => getVersion(),
@@ -800,12 +806,14 @@ function SettingsDirectory({
             selected={settingsSection === section}
             icon={icon}
             label={t(`settings.sections.${section}`)}
-            dot={section === "about" && hasUpdate}
+            dot={section === "about" && (hasUpdate || hasUpstreamUpdate)}
             dotTone="success"
             endDot
             title={
-              section === "about" && hasUpdate
-                ? t("nav.settingsHasUpdate")
+              section === "about" && (hasUpdate || hasUpstreamUpdate)
+                ? hasUpstreamUpdate
+                  ? t("upstreamUpdate.reminder")
+                  : t("nav.settingsHasUpdate")
                 : undefined
             }
             onClick={() => onSelectSettingsSection(section)}

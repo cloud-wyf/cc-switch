@@ -31,5 +31,17 @@
       "show": "Girilen tokenı göster",
       "hide": "Girilen tokenı gizle"
     }
+  },
+  "upstreamUpdate": {
+    "title": "Üst kaynak kodu güncellemeleri",
+    "baseline": "Eşitlenen üst sürüm: v{{version}}",
+    "available": "Üst depoda v{{version}} yayımlandı",
+    "pending": "Son kararlı sürüm v{{version}}; eşitlenecek {{count}} sürüm",
+    "reminder": "Üst kaynak kodunu almayı değerlendirin. Tüm bekleyen sürüm notları Ayarlar → Hakkında bölümündedir.",
+    "upToDate": "Daha yeni bir kararlı üst sürüm yok",
+    "unchecked": "Üst sürüm kontrolü henüz tamamlanmadı",
+    "failed": "Üst sürüm kontrolü başarısız: {{error}}. Önceki sonuçlar eski olabilir.",
+    "noNotes": "Sürüm notları sağlanmadı.",
+    "openRelease": "Üst sürüm sayfasını aç"
   }
 }

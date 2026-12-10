@@ -240,5 +240,17 @@
       "show": "顯示輸入的 Token",
       "hide": "隱藏輸入的 Token"
     }
+  },
+  "upstreamUpdate": {
+    "title": "上游原始碼更新",
+    "baseline": "目前已同步上游：v{{version}}",
+    "available": "上游發布了 v{{version}}",
+    "pending": "最新穩定版 v{{version}}，有 {{count}} 個版本尚未同步",
+    "reminder": "請評估拉取上游原始碼；所有未同步版本的發布說明見設定 → 關於。",
+    "upToDate": "沒有更新的上游穩定版",
+    "unchecked": "尚未完成上游檢查",
+    "failed": "上游檢查失敗：{{error}}。已有結果可能過期。",
+    "noNotes": "此版本未提供發布說明。",
+    "openRelease": "開啟上游發布頁"
   }
 }

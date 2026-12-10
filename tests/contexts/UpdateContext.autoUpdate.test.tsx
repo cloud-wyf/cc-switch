@@ -32,6 +32,12 @@ vi.mock("@/lib/api/settings", () => ({
 vi.mock("@/lib/updater", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/lib/updater")>()),
   checkForUpdate: mocks.checkForUpdate,
+  getUpstreamUpdateStatus: vi.fn(async () => ({
+    currentVersion: "4.0.48",
+    releases: [],
+    checked: false,
+    error: null,
+  })),
 }));
 
 let ctx: ReturnType<typeof useUpdate>;

@@ -13,6 +13,10 @@ import type { VisibleApps } from "@/types";
 import { createTestQueryClient } from "../../utils/testQueryClient";
 
 const platform = vi.hoisted(() => ({ mac: false }));
+const update = vi.hoisted(() => ({
+  hasUpdate: false,
+  hasUpstreamUpdate: false,
+}));
 
 vi.mock("@/lib/platform", () => ({
   isMac: () => platform.mac,
@@ -28,7 +32,7 @@ vi.mock("react-i18next", () => ({
 }));
 
 vi.mock("@/contexts/UpdateContext", () => ({
-  useUpdate: () => ({ hasUpdate: false, updateInfo: null }),
+  useUpdate: () => update,
 }));
 
 vi.mock("@/hooks/useSidebarStatus", () => ({
@@ -65,6 +69,7 @@ const renderSidebar = () => {
 describe("collapsed sidebar width across densities", () => {
   beforeEach(() => {
     platform.mac = false;
+    update.hasUpstreamUpdate = false;
     localStorage.setItem("cc-switch-sidebar-collapsed", "true");
     setDensity("compact");
   });
@@ -118,5 +123,14 @@ describe("collapsed sidebar width across densities", () => {
       setDensity("compact");
     });
     expect(nav).toHaveStyle({ width: "52px" });
+  });
+
+  it("marks settings when only upstream source has a newer release", () => {
+    update.hasUpstreamUpdate = true;
+    renderSidebar();
+    const settings = screen.getByRole("button", {
+      name: "upstreamUpdate.reminder",
+    });
+    expect(settings.querySelector(".bg-success")).not.toBeNull();
   });
 });

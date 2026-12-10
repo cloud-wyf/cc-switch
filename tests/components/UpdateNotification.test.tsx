@@ -6,6 +6,12 @@ import { checkForUpdate } from "@/lib/updater";
 vi.mock("@/lib/updater", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/lib/updater")>()),
   checkForUpdate: vi.fn(),
+  getUpstreamUpdateStatus: vi.fn(async () => ({
+    currentVersion: "4.0.48",
+    releases: [],
+    checked: false,
+    error: null,
+  })),
 }));
 
 let state: ReturnType<typeof useUpdate>;

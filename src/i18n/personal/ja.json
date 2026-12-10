@@ -239,5 +239,17 @@
       "show": "入力した Token を表示",
       "hide": "入力した Token を隠す"
     }
+  },
+  "upstreamUpdate": {
+    "title": "上流ソースの更新",
+    "baseline": "同期済みの上流バージョン：v{{version}}",
+    "available": "上流で v{{version}} が公開されました",
+    "pending": "最新安定版 v{{version}}、未同期のリリースは {{count}} 件",
+    "reminder": "上流コードの取り込みを検討してください。未同期のリリースノートは設定 → このアプリについてで確認できます。",
+    "upToDate": "新しい上流の安定版はありません",
+    "unchecked": "上流の確認はまだ完了していません",
+    "failed": "上流の確認に失敗：{{error}}。以前の結果は古い可能性があります。",
+    "noNotes": "リリースノートはありません。",
+    "openRelease": "上流のリリースを開く"
   }
 }

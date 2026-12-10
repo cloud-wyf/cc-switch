@@ -239,5 +239,17 @@
       "show": "Show entered token",
       "hide": "Hide entered token"
     }
+  },
+  "upstreamUpdate": {
+    "title": "Upstream source updates",
+    "baseline": "Synced upstream version: v{{version}}",
+    "available": "Upstream released v{{version}}",
+    "pending": "Latest stable v{{version}}; {{count}} releases to sync",
+    "reminder": "Review pulling upstream code. See Settings → About for every pending release note.",
+    "upToDate": "No newer upstream stable release",
+    "unchecked": "Upstream check has not completed",
+    "failed": "Upstream check failed: {{error}}. Previous results may be outdated.",
+    "noNotes": "No release notes provided.",
+    "openRelease": "Open upstream release"
   }
 }

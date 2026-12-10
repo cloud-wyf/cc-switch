@@ -28,6 +28,25 @@ export interface AutoUpdateStatus {
 /** 待安装版本变了的事件，载荷是 {@link ReadyUpdate}；null 表示下好的版本被撤回 */
 export const UPDATE_READY_EVENT = "app-update-ready";
 
+export interface UpstreamRelease {
+  version: string;
+  notes: string;
+  publishedAt: string | null;
+}
+
+export interface UpstreamStatus {
+  currentVersion: string;
+  releases: UpstreamRelease[];
+  checked: boolean;
+  error: string | null;
+}
+
+export const UPSTREAM_UPDATE_EVENT = "upstream-update-checked";
+
+export function getUpstreamUpdateStatus(): Promise<UpstreamStatus> {
+  return invoke("get_upstream_update_status");
+}
+
 export async function checkForUpdate(): Promise<
   { status: "up-to-date" } | { status: "available"; info: UpdateInfo }
 > {

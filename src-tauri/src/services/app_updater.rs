@@ -115,7 +115,7 @@ fn public_download_url(release: &GitHubRelease, download_url: &Url) -> Result<Ur
     public_asset_url(release, asset)
 }
 
-fn github_headers(token: Option<&str>) -> Result<HeaderMap, String> {
+pub(super) fn github_headers(token: Option<&str>) -> Result<HeaderMap, String> {
     let mut headers = HeaderMap::new();
     if let Some(token) = token.map(str::trim).filter(|value| !value.is_empty()) {
         let mut authorization = HeaderValue::from_str(&format!("Bearer {token}"))
@@ -134,7 +134,11 @@ fn github_headers(token: Option<&str>) -> Result<HeaderMap, String> {
     Ok(headers)
 }
 
-fn github_error(status: reqwest::StatusCode, headers: &HeaderMap, authenticated: bool) -> String {
+pub(super) fn github_error(
+    status: reqwest::StatusCode,
+    headers: &HeaderMap,
+    authenticated: bool,
+) -> String {
     if matches!(status.as_u16(), 403 | 429)
         && (headers
             .get("x-ratelimit-remaining")
@@ -156,9 +160,11 @@ fn github_error(status: reqwest::StatusCode, headers: &HeaderMap, authenticated:
 }
 
 pub async fn check(app: &AppHandle) -> Result<Option<Update>, String> {
-    tokio::time::timeout(CHECK_TIMEOUT, check_inner(app))
-        .await
-        .map_err(|_| "检查更新超时，请检查网络后重试".to_owned())?
+    let (update, ()) = tokio::join!(
+        tokio::time::timeout(CHECK_TIMEOUT, check_inner(app)),
+        super::upstream_update::check_and_publish(app),
+    );
+    update.map_err(|_| "检查更新超时，请检查网络后重试".to_owned())?
 }
 
 async fn check_inner(app: &AppHandle) -> Result<Option<Update>, String> {
