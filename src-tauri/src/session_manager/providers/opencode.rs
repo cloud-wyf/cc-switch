@@ -1096,13 +1096,8 @@ mod tests {
     use super::*;
     use crate::session_manager::model::SessionBlock;
     use rusqlite::Connection;
-    use std::sync::{Mutex, OnceLock};
+    use serial_test::serial;
     use tempfile::tempdir;
-
-    fn opencode_env_lock() -> &'static Mutex<()> {
-        static LOCK: OnceLock<Mutex<()>> = OnceLock::new();
-        LOCK.get_or_init(|| Mutex::new(()))
-    }
 
     fn create_sqlite_schema(conn: &Connection) {
         conn.execute_batch(
@@ -1250,11 +1245,11 @@ mod tests {
     }
 
     #[test]
+    #[serial]
     fn scan_sessions_sqlite_reads_temp_database() {
         if crate::config::sqlite_unsupported_in_temp_dir() {
             return;
         }
-        let _guard = opencode_env_lock().lock().expect("lock");
         let temp = tempdir().expect("tempdir");
         let original_xdg = std::env::var_os("XDG_DATA_HOME");
         std::env::set_var("XDG_DATA_HOME", temp.path());
@@ -1369,11 +1364,11 @@ mod tests {
     }
 
     #[test]
+    #[serial]
     fn delete_session_sqlite_removes_session() {
         if crate::config::sqlite_unsupported_in_temp_dir() {
             return;
         }
-        let _guard = opencode_env_lock().lock().expect("lock");
         let temp = tempdir().expect("tempdir");
         let original_xdg = std::env::var_os("XDG_DATA_HOME");
         std::env::set_var("XDG_DATA_HOME", temp.path());
@@ -1440,11 +1435,11 @@ mod tests {
     }
 
     #[test]
+    #[serial]
     fn delete_session_sqlite_rejects_foreign_db_path() {
         if crate::config::sqlite_unsupported_in_temp_dir() {
             return;
         }
-        let _guard = opencode_env_lock().lock().expect("lock");
         let temp = tempdir().expect("tempdir");
         let original_xdg = std::env::var_os("XDG_DATA_HOME");
         std::env::set_var("XDG_DATA_HOME", temp.path());
@@ -1502,11 +1497,11 @@ mod tests {
     }
 
     #[test]
+    #[serial]
     fn scan_sessions_sqlite_v2_reads_temp_database() {
         if crate::config::sqlite_unsupported_in_temp_dir() {
             return;
         }
-        let _guard = opencode_env_lock().lock().expect("lock");
         let temp = tempdir().expect("tempdir");
         let original_xdg = std::env::var_os("XDG_DATA_HOME");
         std::env::set_var("XDG_DATA_HOME", temp.path());
@@ -1607,11 +1602,11 @@ mod tests {
     }
 
     #[test]
+    #[serial]
     fn delete_session_sqlite_v2_removes_session() {
         if crate::config::sqlite_unsupported_in_temp_dir() {
             return;
         }
-        let _guard = opencode_env_lock().lock().expect("lock");
         let temp = tempdir().expect("tempdir");
         let original_xdg = std::env::var_os("XDG_DATA_HOME");
         std::env::set_var("XDG_DATA_HOME", temp.path());
@@ -1823,11 +1818,11 @@ mod tests {
     }
 
     #[test]
+    #[serial]
     fn mixed_v1_v2_database_scans_loads_and_deletes_post_migration_v1_sessions() {
         if crate::config::sqlite_unsupported_in_temp_dir() {
             return;
         }
-        let _guard = opencode_env_lock().lock().expect("lock");
         let temp = tempdir().expect("tempdir");
         let original_xdg = std::env::var_os("XDG_DATA_HOME");
         std::env::set_var("XDG_DATA_HOME", temp.path());
@@ -1952,11 +1947,11 @@ mod tests {
 
     #[test]
     #[allow(deprecated)]
+    #[serial]
     fn session_in_both_tables_continued_in_v1_reads_newer_v1_messages_and_meta() {
         if crate::config::sqlite_unsupported_in_temp_dir() {
             return;
         }
-        let _guard = opencode_env_lock().lock().expect("lock");
         let temp = tempdir().expect("tempdir");
         let original_xdg = std::env::var_os("XDG_DATA_HOME");
         std::env::set_var("XDG_DATA_HOME", temp.path());
@@ -2045,11 +2040,11 @@ mod tests {
 
     #[test]
     #[allow(deprecated)]
+    #[serial]
     fn session_in_both_tables_v1_metadata_update_only_preserves_newer_v2_messages() {
         if crate::config::sqlite_unsupported_in_temp_dir() {
             return;
         }
-        let _guard = opencode_env_lock().lock().expect("lock");
         let temp = tempdir().expect("tempdir");
         let original_xdg = std::env::var_os("XDG_DATA_HOME");
         std::env::set_var("XDG_DATA_HOME", temp.path());
@@ -2144,11 +2139,11 @@ mod tests {
 
     #[test]
     #[allow(deprecated)]
+    #[serial]
     fn interrupted_migration_incomplete_phase_does_not_hide_unmigrated_v1_sessions() {
         if crate::config::sqlite_unsupported_in_temp_dir() {
             return;
         }
-        let _guard = opencode_env_lock().lock().expect("lock");
         let temp = tempdir().expect("tempdir");
         let original_xdg = std::env::var_os("XDG_DATA_HOME");
         std::env::set_var("XDG_DATA_HOME", temp.path());

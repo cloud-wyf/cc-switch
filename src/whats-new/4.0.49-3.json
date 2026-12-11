@@ -1,0 +1,19 @@
+{
+  "version": "4.0.49-3",
+  "items": [
+    {
+      "type": "new",
+      "zh": "检查程序更新时同时提醒上游源码更新",
+      "zh-TW": "檢查程式更新時同時提醒上游原始碼更新",
+      "en": "Update checks now also notify you about upstream source releases",
+      "ja": "アプリ更新の確認時に上流ソースの新リリースも通知"
+    },
+    {
+      "type": "new",
+      "zh": "关于页列出全部未同步上游版本的完整发布说明",
+      "zh-TW": "關於頁列出全部未同步上游版本的完整發布說明",
+      "en": "About shows full release notes for every upstream version not yet synced",
+      "ja": "未同期の上流バージョンすべてのリリースノートを表示"
+    }
+  ]
+}
