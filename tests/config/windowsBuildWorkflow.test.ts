@@ -36,7 +36,7 @@ describe("Windows installer build mode", () => {
         step.name === "Build and verify Windows installers",
     );
     expect(build.if).toBe("${{ inputs.build_only }}");
-    expect(build.run).toBe("pnpm exec node scripts/build-windows.mjs");
+    expect(build.run).toBe("pnpm build:windows");
     expect(build.env.TAURI_SIGNING_PRIVATE_KEY).toBe(
       "${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}",
     );

@@ -81,7 +81,7 @@ jobs:
         env:
           TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
           TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
-        run: pnpm exec node scripts/build-windows.mjs
+        run: pnpm build:windows
       - name: Save signed Windows installers
         if: ${{ inputs.build_only }}
         uses: actions/upload-artifact@v4
