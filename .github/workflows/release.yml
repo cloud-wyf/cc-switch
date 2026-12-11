@@ -1,5 +1,5 @@
 name: Release
-run-name: Windows x64 ${{ inputs.tag || github.ref_name }} [${{ inputs.request_id || 'tag' }}]
+run-name: ${{ inputs.build_only && 'Build Windows x64' || 'Windows x64' }} ${{ inputs.tag || github.ref_name }} [${{ inputs.request_id || 'tag' }}]
 
 # cc-switch-release: windows-x64-v1
 on:
@@ -16,23 +16,32 @@ on:
         description: "Filled automatically by pnpm release; leave empty for manual runs"
         required: false
         type: string
+      build_only:
+        description: "Build signed installers and save Actions artifacts"
+        required: false
+        type: boolean
+        default: false
+      source_ref:
+        description: "Commit to build in build-only mode; empty uses this workflow ref"
+        required: false
+        type: string
 
 permissions:
   contents: write
 
 concurrency:
-  group: release-${{ inputs.tag || github.ref_name }}
+  group: ${{ inputs.build_only && 'build' || 'release' }}-${{ inputs.build_only && (inputs.source_ref || github.sha) || inputs.tag || github.ref_name }}
   cancel-in-progress: false
 
 jobs:
   windows-x64:
-    name: Build and publish Windows x64
+    name: ${{ inputs.build_only && 'Build Windows x64 installers' || 'Build and publish Windows x64' }}
     runs-on: windows-2022
     timeout-minutes: 120
     steps:
       - uses: actions/checkout@v6
         with:
-          ref: ${{ inputs.tag || github.ref_name }}
+          ref: ${{ inputs.build_only && (inputs.source_ref || github.sha) || inputs.tag || github.ref_name }}
           fetch-depth: 0
       - uses: pnpm/action-setup@v4
       - uses: actions/setup-node@v6
@@ -59,6 +68,7 @@ jobs:
       - name: Release regression tests
         run: pnpm exec vitest run tests/scripts/release.test.mjs tests/scripts/validate-release.test.mjs tests/scripts/generate-updater-manifest.test.mjs
       - name: Build, verify signatures, and publish
+        if: ${{ !inputs.build_only }}
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           RELEASE_TAG: ${{ inputs.tag || github.ref_name }}
@@ -66,7 +76,22 @@ jobs:
           TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
         shell: pwsh
         run: pnpm release:local --tag "$env:RELEASE_TAG"
+      - name: Build and verify Windows installers
+        if: ${{ inputs.build_only }}
+        env:
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+        run: pnpm exec node scripts/build-windows.mjs
+      - name: Save signed Windows installers
+        if: ${{ inputs.build_only }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: windows-x64-installers-${{ inputs.source_ref || github.sha }}
+          path: release/*/build-only/*
+          retention-days: 7
+          if-no-files-found: error
       - name: Save cloud build verification record
+        if: ${{ !inputs.build_only }}
         uses: actions/upload-artifact@v4
         with:
           name: windows-x64-build-${{ inputs.tag || github.ref_name }}
