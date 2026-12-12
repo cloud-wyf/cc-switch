@@ -12,6 +12,8 @@ import { IconPicker } from "@/components/IconPicker";
 import { listCustomIcons, setCustomIcons } from "../msw/state";
 import { pngDataUri } from "../fixtures/customIcon";
 import { createTestQueryClient } from "../utils/testQueryClient";
+import { customIconsApi } from "@/lib/api/customIcons";
+import { customIconKeys } from "@/lib/query/customIcons";
 
 const normalizeIconFile = vi.hoisted(() => vi.fn());
 vi.mock("@/utils/customIcon", async (importOriginal) => ({
@@ -22,16 +24,18 @@ vi.mock("@/utils/customIcon", async (importOriginal) => ({
 const CUSTOM = pngDataUri(96, 96);
 const OTHER = pngDataUri(64, 64);
 
-function withClient(ui: ReactElement) {
-  const client = createTestQueryClient();
+function withClient(ui: ReactElement, client = createTestQueryClient()) {
   return <QueryClientProvider client={client}>{ui}</QueryClientProvider>;
 }
 
-function renderPicker(props: {
-  value?: string;
-  onValueChange?: (icon: string) => void;
-  defaultName?: string;
-}) {
+function renderPicker(
+  props: {
+    value?: string;
+    onValueChange?: (icon: string) => void;
+    defaultName?: string;
+  },
+  client = createTestQueryClient(),
+) {
   return render(
     withClient(
       <IconPicker
@@ -39,6 +43,7 @@ function renderPicker(props: {
         onValueChange={props.onValueChange ?? (() => {})}
         defaultName={props.defaultName}
       />,
+      client,
     ),
   );
 }
@@ -103,7 +108,9 @@ describe("IconPicker my icons", () => {
       { id: "b", name: "Relay B", data: OTHER, createdAt: 2 },
     ]);
     const onValueChange = vi.fn();
-    renderPicker({ value: OTHER, onValueChange });
+    const client = createTestQueryClient();
+    client.setQueryData(customIconKeys.all, await customIconsApi.list());
+    renderPicker({ value: OTHER, onValueChange }, client);
 
     fireEvent.click(await screen.findByRole("button", { name: "Relay A" }));
     expect(onValueChange).toHaveBeenCalledWith(CUSTOM);
