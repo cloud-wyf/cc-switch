@@ -2,10 +2,12 @@ import path from "node:path";
 import { defineConfig } from "vite";
 import react from "@vitejs/plugin-react";
 import { codeInspectorPlugin } from "code-inspector-plugin";
+import { personalPresetsPlugin } from "./scripts/personal-presets-plugin.mjs";
 
 export default defineConfig(({ command }) => ({
   root: "src",
   plugins: [
+    personalPresetsPlugin(__dirname),
     command === "serve" &&
       codeInspectorPlugin({
         bundler: "vite",

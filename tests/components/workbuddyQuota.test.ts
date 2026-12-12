@@ -233,7 +233,12 @@ describe("workbuddyExpiryLine", () => {
   });
 
   it("adds an expiry row in the auth center", () => {
-    const state = workbuddyQuotaState(t, withExpiries(expiries), false, "en");
+    const state = workbuddyQuotaState(
+      t,
+      withExpiries([{ credits: 500, expiresAt: Date.now() + DAY }]),
+      false,
+      "en",
+    );
     expect(
       state?.kind === "rows" && state.rows.map((row) => row.label),
     ).toEqual(["体验版", "workbuddy.quota.expiry"]);

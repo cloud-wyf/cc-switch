@@ -17,10 +17,14 @@
     "knip": "knip",
     "test:unit": "vitest run",
     "test:unit:watch": "vitest watch",
+    "ci:local": "node scripts/ci-local.mjs",
     "release": "node scripts/release.mjs",
     "release:github": "node scripts/release.mjs --mode github",
     "release:local": "node scripts/release.mjs --mode local",
-    "release:check": "node scripts/release.mjs --dry-run"
+    "release:check": "node scripts/release.mjs --dry-run",
+    "git:setup": "node scripts/setup-git-sync.mjs",
+    "sync:preflight": "node scripts/upstream-sync.mjs",
+    "sync:conflicts": "node scripts/upstream-sync.mjs --conflicts"
   },
   "keywords": [],
   "license": "MIT",

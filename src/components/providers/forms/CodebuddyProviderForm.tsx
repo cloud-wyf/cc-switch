@@ -1,4 +1,3 @@
-import { codebuddyProviderPresets } from "@/config/personalProviderPresets";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useForm } from "react-hook-form";
 import { useTranslation } from "react-i18next";
@@ -25,6 +24,7 @@ import type { ProviderFormData } from "@/lib/schemas/provider";
 import {
   CODEBUDDY_OFFICIAL_AUTH_PROVIDER,
   CODEBUDDY_OFFICIAL_ID_PREFIX,
+  codebuddyProviderPresets,
   type CodebuddyModelConfig,
 } from "@/config/codebuddyProviderPresets";
 import { resolveManagedAccountId } from "@/lib/authBinding";

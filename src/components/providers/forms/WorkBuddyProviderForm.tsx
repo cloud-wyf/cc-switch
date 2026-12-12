@@ -1,4 +1,3 @@
-import { workbuddyProviderPresets } from "@/config/personalProviderPresets";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { z } from "zod";
 import { useForm } from "react-hook-form";
@@ -34,6 +33,7 @@ import {
   setWorkBuddyCanDisableThinking,
   setWorkBuddyEffort,
   workbuddyOfficialPreset,
+  workbuddyProviderPresets,
   type WorkBuddyModel,
   type WorkBuddyProviderPreset,
   type WorkBuddySettingsConfig,

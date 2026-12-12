@@ -34,7 +34,7 @@
 
 - [ ] 建立“自用定制清单”：每项记录文件/模块、业务原因、上游可能触碰的范围、必须保留的行为和对应测试。
 - [ ] 评估把私有更新仓库及认证策略从通用更新逻辑中抽成独立配置边界，避免上游更新器修改反复与私有端点相撞。
-- [x] 自用供应商名单和链接已集中到 `src/config/personalProviderPresets.ts`；原始目录恢复上游基线，应用入口读取过滤结果，模型和协议参数继续继承。
+- [x] 自用供应商名单和链接已集中到 `src/config/personalProviderPresets.ts`；原始目录恢复上游基线，并通过 `scripts/personal-presets-plugin.mjs` 在构建/测试期自动拦截，18 个前端表单与弹窗恢复与上游 0 diff。
 - [x] 自用新增和覆盖翻译移入 `src/i18n/personal/`，原始五份语言文件随上游更新，初始化时合成。
 - [x] 原始手册、发布说明和多语言介绍恢复为上游参考；个人版改写保存在 `docs/personal/`，原有相对链接目标已核对。
 - [ ] 评估 Tauri 应用标识、公钥及本机构建差异是否能通过独立配置覆盖表达；不得把私钥写入仓库或日志。
@@ -44,9 +44,9 @@
 
 ## P3：增加低成本防回归检查
 
-- [ ] 为私有仓库标识、签名公钥/应用标识、Windows x64 目标和供应商名单建立自动化不变量检查；检查不得输出私钥、Token 或本机配置。
-- [ ] 同步报告明确区分上游新增、修改、删除和本地专有改动，并标记受保护路径；自动报告只辅助审查，不自动选择 ours/theirs。
-- [ ] 评估启用 Git `rerere` 以复用重复文本冲突的已审阅解法；启用前说明它仅复用文本结果，不替代语义复核和测试。
+- [x] 为私有仓库标识、签名公钥/应用标识、Windows x64 目标、数据库迁移版本、`.gitattributes` 保护边界和供应商名单覆盖率建立自动化不变量检查（`tests/scripts/personal-fork-invariants.test.mjs`）；检查不输出私钥、Token 或本机配置。
+- [x] 同步预检与冲突分诊脚本 `scripts/upstream-sync.mjs`（`pnpm sync:preflight` / `pnpm sync:conflicts`）明确区分 `merge=ours`、锁文件重建、受保护自用核心、上游外围和常规业务冲突，并告警未登记的新增预设文件；不自动选择业务文件的 ours/theirs。
+- [x] 通过 `scripts/setup-git-sync.mjs`（`pnpm git:setup`）仅在当前仓库 `--local` 启用 `rerere`、`zdiff3`、`histogram` 与 `merge.ours.driver`，配合 `.gitattributes` 保护 4 个纯自用外围文件；`rerere` 仅复用文本结果，不替代语义复核和测试。
 - [ ] 对同步测试采用分层验证：先跑冲突模块的定向测试和格式检查，再按同步指南执行完整前端及 Windows x64 后端套件。
 - [ ] 对快照、金标等逐字节基准，记录 `diff --check` 的预期空白提示；不得为了消除提示而改变受测试约束的输出。
 

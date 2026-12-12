@@ -29,6 +29,8 @@ interface GeminiFormFieldsProps {
   category?: ProviderCategory;
   shouldShowApiKeyLink: boolean;
   websiteUrl: string;
+  isPartner?: boolean;
+  partnerPromotionKey?: string;
 
   // Base URL
   shouldShowSpeedTest: boolean;
@@ -58,6 +60,8 @@ export function GeminiFormFields({
   category,
   shouldShowApiKeyLink,
   websiteUrl,
+  isPartner,
+  partnerPromotionKey,
   shouldShowSpeedTest,
   baseUrl,
   onBaseUrlChange,
@@ -122,7 +126,8 @@ export function GeminiFormFields({
   }, [appId, baseUrl, apiKey, t]);
 
   // 检测是否为 Google 官方（使用 OAuth）
-  const isGoogleOfficial = category === "official";
+  const isGoogleOfficial =
+    partnerPromotionKey?.toLowerCase() === "google-official";
 
   return (
     <>
@@ -157,6 +162,8 @@ export function GeminiFormFields({
           required
           shouldShowLink={shouldShowApiKeyLink}
           websiteUrl={websiteUrl}
+          isPartner={isPartner}
+          partnerPromotionKey={partnerPromotionKey}
         />
       )}
 

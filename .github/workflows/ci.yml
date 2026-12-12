@@ -16,10 +16,10 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  windows-x64:
-    name: Windows x64 checks
+  frontend:
+    name: Frontend checks (Windows x64)
     runs-on: windows-2022
-    timeout-minutes: 120
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v6
       - uses: pnpm/action-setup@v4
@@ -27,15 +27,6 @@ jobs:
         with:
           node-version-file: .node-version
           cache: pnpm
-      - uses: dtolnay/rust-toolchain@stable
-        with:
-          toolchain: "1.95"
-          targets: x86_64-pc-windows-msvc
-          components: rustfmt, clippy
-      - uses: swatinem/rust-cache@v2
-        with:
-          workspaces: src-tauri -> target
-          key: windows-x64-ci
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
       - name: Validate release versions
@@ -48,6 +39,26 @@ jobs:
         run: pnpm test:unit
       - name: Build frontend
         run: pnpm build:renderer
+
+  rust:
+    name: Rust checks (Windows x64)
+    runs-on: windows-2022
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
+        with:
+          node-version-file: .node-version
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          toolchain: "1.95"
+          targets: x86_64-pc-windows-msvc
+          components: rustfmt, clippy
+      - uses: swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri -> target
+          key: windows-x64-ci
+          cache-on-failure: true
       - name: Create frontend dist placeholder
         shell: pwsh
         run: New-Item -ItemType Directory -Path "dist" -Force | Out-Null

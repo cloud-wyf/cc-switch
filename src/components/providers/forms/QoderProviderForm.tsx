@@ -1,4 +1,3 @@
-import { qoderProviderPresets } from "@/config/personalProviderPresets";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useForm } from "react-hook-form";
 import { useTranslation } from "react-i18next";
@@ -34,6 +33,7 @@ import type { ProviderFormData } from "@/lib/schemas/provider";
 import type { ProviderCategory } from "@/types";
 import {
   qoderAccountPreset,
+  qoderProviderPresets,
   QODER_ACCOUNT_PRESET_ID,
 } from "@/config/qoderProviderPresets";
 import { piPresetModelSources } from "@/config/presetModelMetadata";

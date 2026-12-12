@@ -11,7 +11,8 @@
 | 日常分支            | `main`，追踪 `origin/main`                                                      |
 | 默认同步目标        | 上游最新非预发布 Release 对应的提交；明确要求未发布代码时才选择 `upstream/main` |
 | 合并方式            | 合并已固定的提交 SHA，保留已推送的自用历史，不改写历史                          |
-| 应用更新来源        | 仍为自用仓库 `cloud-wyf/cc-switch`；合入上游源码不等于改回上游安装包                              |
+| Git 合并配置        | 本仓库 `--local` 启用 `rerere`、`zdiff3`、`histogram` 与 `merge.ours.driver`（通过 `pnpm git:setup` 写入），配合 `.gitattributes` 仅保护 4 个纯自用覆写文件 |
+| 应用更新来源        | 仍为自用仓库 `cloud-wyf/cc-switch`；合入上游源码不等于改回上游安装包            |
 
 不要直接执行 `git pull upstream main`。先获取和比较，再决定如何合并。不要把上游版本 Tag 导入本地 `refs/tags`：自用版本可能使用相同的 Tag 名称，但指向不同提交。
 
@@ -23,10 +24,10 @@
 | 应用身份和签名 | 保留 `src-tauri/tauri.conf.json` 的应用标识和现有更新公钥。私钥仍在维护者本机和 Actions Secret，不更换、不提交、不输出。                                                                                                                      |
 | 构建和发布     | 保留 Windows x64（`x86_64-pc-windows-msvc`）、MSI、NSIS、便携 ZIP、三项 Windows 更新清单，以及 `scripts/release.mjs` 的默认 GitHub 构建逻辑；本机构建仅在明确指定时使用。                                                                                   |
 | CI             | 保留普通 Windows x64 CI 和手动 WSL2 检查，不恢复多平台矩阵、每日 WSL2 或上游推广工作流。                                                                                                                                                      |
-| 供应商 | 原始 `src/config/*ProviderPresets.ts` 与上游同步；应用入口统一读取 `src/config/personalProviderPresets.ts` 的过滤结果。保留当前名单、顺序、无推广链接、NewAPI 与自定义网关。上游新增预设只作为原始输入，不自动进入自用名单；保留条目的模型、协议和端点修复继续吸收。 |
+| 供应商 | 原始 `src/config/*ProviderPresets.ts` 与上游同步；产品组件通过 `scripts/personal-presets-plugin.mjs` 在构建与测试期自动读取 `src/config/personalProviderPresets.ts` 的过滤结果，无需改动各表单导入路径。上游新增预设文件时由 `tests/scripts/personal-fork-invariants.test.mjs` 拦截提醒；保留条目的模型、协议和端点修复继续吸收。 |
 | 供应商兼容性   | 保留旧数据的兼容字段及必要的认证逻辑；不得把删除推广界面扩大为破坏已保存的供应商数据。模型价格、通用图标、手动配置能力和代理修复按功能判断，不因涉及第三方名称而一并删除。                                                                    |
 | 宣传和文档 | 保留个人版 README、MIT 许可和 `docs/personal/` 自用说明。上游多语言介绍、手册及发布说明保留为参考并随上游更新；不将其中的推广入口恢复到产品界面。安装和发布以个人版 README 与自用规范为准。 |
-| 依赖           | 保留本项目为安装包更新修复而对齐的 Tauri 前后端依赖。版本号冲突只改应用包版本，不以整份上游锁文件覆盖本地依赖。                                                                                                                               |
+| 依赖           | 保留本项目为安装包更新修复而对齐的 Tauri 与前端自用依赖。锁文件冲突不手解：先解完 `package.json` / `Cargo.toml`，有依赖变更时取上游锁文件后重建，无依赖变更时只调整应用版本号。 |
 
 这些是用户已确认的定制要求，优先于通用同步工具的“远端优先”默认规则。对本表之外的功能冲突，先读两侧实现与提交理由；无法判断时把具体差异交给用户决定。
 
@@ -35,30 +36,26 @@
 - 供应商 TypeScript 代理脚本、独立开关、语法校验、Windows Node 查找，以及切换或保存当前脚本供应商时自动启用本地路由。已在聚合模式时不得因切换脚本开关退回普通路由。
 - 独立的 `proxy-events.db`、完整请求链路记录、请求类型分类、按类型保留、多选筛选和筛选记忆；主库备份与云同步不得夹带详细日志。
 - 退出单个应用的路由或聚合模式后，共享路由保持运行；用户明确关闭整个本地路由或退出应用时才停止。启用失败只能回收本次启动的服务，不能关闭已经运行的服务。
-- 自用数据库迁移历史：19/20 为详细日志迁移，21 为 MiniMax Code，22 为 Pi MCP；23 为 Antigravity，24 为 Kimi，25 为 Oh My Pi MCP，26 为 DSH 和会话解析游标。不能直接使用上游同名版本号替换这些迁移。
+- 自用数据库迁移历史：19/20 为详细日志迁移，21 为 MiniMax Code，22 为 Pi MCP，23 为 Antigravity，24 为 Kimi，25 为 Oh My Pi MCP，26 为 DSH 和会话解析游标，27 为 Copilot，28 为 WorkBuddy，29 为技能仓库主机字段，30 为 CodeBuddy，31 为 ZCode，32 为 AGY 路由，33 为 Qoder。不能直接使用上游同名版本号替换这些迁移。
 - 旧界面组件被上游替换时，将功能和回归测试迁移到实际使用的新入口，不能只保留无人调用的旧文件。
 
-## 3. 预检、获取和比较
+## 3. 初始化 Git 合并配置、获取上游并预检冲突
 
 以下命令在 Windows PowerShell 的项目根目录运行。每条 Git、gh 或 pnpm 命令出现非零退出码时先处理原因，再执行下一步。
 
+先确保本仓库局部 Git 合并配置就绪，并确认处于 `main`、无进行中合并、工作区和暂存区干净：
+
 ```powershell
+pnpm git:setup
 git status --short --branch
 git remote -v
 git log -8 --oneline
 $syncBefore = git rev-parse "HEAD"
 ```
 
-确认处于 `main`、没有进行中的合并、工作区和暂存区干净。已有修改必须先妥善保存，不能覆盖。若只是本轮刚新建、上游不存在的指南，可按精确路径临时保存：
+`pnpm git:setup` 只写当前仓库 `--local` 配置（`rerere.enabled`、`rerere.autoUpdate`、`merge.conflictStyle=zdiff3`、`diff.algorithm=histogram`、`merge.ours.driver=true`），不修改全局 Git 设置。已有未提交修改必须先妥善保存，不能覆盖。
 
-```powershell
-git stash push --include-untracked -m "upstream-sync: preserve new guide" -- "docs/guides/upstream-sync.md"
-$syncGuideStash = git rev-parse "stash@{0}"
-```
-
-仅在确实新建了该指南且本次 stash 成功创建后记录这个 SHA；不要误用旧 stash，也不要把其他未提交文件或构建缓存一起收走。
-
-获取上游主分支，并查询最新稳定版。明确区分最新 Release 和尚未发布的 `main`：
+获取上游主分支并固定最新稳定版 Release 提交（仅在明确需要未发布代码时改为 `$syncTarget = git rev-parse "upstream/main"`）：
 
 ```powershell
 git fetch --no-tags "upstream" "refs/heads/main:refs/remotes/upstream/main"
@@ -69,25 +66,41 @@ git fetch --no-tags "upstream" "refs/tags/$syncTag"
 $syncTarget = git rev-parse "FETCH_HEAD^{commit}"
 if ($syncTarget -ne $syncExpected) { throw "上游 Tag 发生变化，重新核对目标" }
 $syncBase = git merge-base "$syncBefore" "$syncTarget"
-git rev-list --left-right --count "$syncBefore...$syncTarget"
-git log --oneline "$syncBefore..$syncTarget"
-git diff --stat "$syncBase" "$syncTarget"
-git diff --name-status "$syncBase" "$syncTarget"
-git diff --name-status "$syncBase" "$syncBefore"
 ```
 
-`rev-list` 的左列为自用提交数，右列为未合入的上游提交数。记录本次同步前 SHA、上游 Tag 和固定的目标 SHA。若目标已是当前提交的祖先，则无需再次合并。
+在执行真实合并前，运行只读预检脚本（内部基于 `git merge-tree --write-tree` 在内存中模拟三方合并，不改动工作区和索引）：
 
-## 4. 合并并逐项处理冲突
+```powershell
+pnpm sync:preflight "$syncTarget"
+```
+
+预检会输出共同基线、双方提交数、上游新增但尚未登记拦截的 `*ProviderPresets.ts` 告警，以及按五类规则分诊后的预计冲突清单。若目标提交已是当前分支祖先，则无需合并。如需查看上游具体提交清单，再补充执行 `git log --oneline "$syncBefore..$syncTarget"`。
+
+## 4. 合并并按分诊处理冲突
+
+确认预检结果后，发起不自动提交的合并并立刻分诊实际未解决冲突：
 
 ```powershell
 git merge --no-ff --no-commit "$syncTarget"
-git diff --name-only --diff-filter=U
+pnpm sync:conflicts
 ```
 
-`--no-commit` 让结果先进入可检查状态，不自动创建提交。冲突导致的非零退出码不等于合并失败；继续查看冲突。不要全局使用 `-X ours`、`-X theirs` 或整目录取一侧。
+`--no-commit` 让结果先进入可检查状态，不自动创建提交；冲突导致的非零退出码不等于合并失败。不要全局使用 `-X ours`、`-X theirs` 或整目录取一侧。
 
-对每个冲突文件，结合以下内容手工合并：
+按 `pnpm sync:conflicts` 的五类分组依次处理：
+
+- **A. 自动保护（`.gitattributes` `merge=ours`）**：`README.md`、`.github/CODEOWNERS`、`.github/workflows/ci.yml`、`.github/workflows/release.yml` 合并时自动保留自用版，无需手解（依赖第 3 节的 `pnpm git:setup`）。
+- **B. 锁文件（`pnpm-lock.yaml`、`src-tauri/Cargo.lock`）**：绝不肉眼手解冲突标记。先解决完 `package.json` 和 `src-tauri/Cargo.toml`，若存在依赖变更则按脚本提示取上游后重建：
+  ```powershell
+  git checkout --theirs -- pnpm-lock.yaml && pnpm install
+  git checkout --theirs -- src-tauri/Cargo.lock && cargo update --workspace --manifest-path src-tauri/Cargo.toml
+  ```
+  若依赖声明没有变化，只调整锁文件中应用包自身版本号。
+- **C. 受保护自用核心**：如 `src-tauri/tauri.conf.json`、`app_updater.rs`、`database/schema.rs`、`personalProviderPresets.ts`、`proxy/forwarder/personal.rs`、`commands/tool_lifecycle.rs` 等，结合共同基线与两侧差异逐项合并，严格保留第 2 节的自用语义。
+- **D. 上游外围文档/资源/工作流**：核对删除原因；多语言参考文档与原始预设测试随上游更新，产品推广入口、多平台发布与定时工作流仍不恢复。
+- **E. 常规业务冲突**：优先吸收上游修复，保留互不冲突的自用逻辑。
+
+手工核对单个冲突文件时查看三方版本与双方增量：
 
 ```powershell
 git show ":1:路径"
@@ -97,21 +110,12 @@ git diff "$syncBase" "$syncBefore" -- "路径"
 git diff "$syncBase" "$syncTarget" -- "路径"
 ```
 
-`:1` 是共同基线，`:2` 是自用版，`:3` 是上游。新增或删除文件可能缺少某一阶段，按实际状态处理。
+`:1` 是共同基线，`:2` 是自用版，`:3` 是上游。
 
-- **纯功能修复**：吸收上游改动，并保留互不冲突的自用行为。
-- **供应商预设冲突**：原始目录和原始目录测试跟随上游；自用名单及链接只改 `personalProviderPresets.ts`。产品入口、新应用及其派生目录必须读取自用结果；运行个人版名单测试，不能仅靠界面隐藏。
-- **删除/修改冲突**：已恢复的原始介绍、参考文档和预设测试跟随上游，不再继续删除。其他文件核对删除原因；产品推广入口仍不恢复。
-- **没有冲突的新增内容**：同样复查。上游参考文档和原始预设测试可以保留；产品中新增的推广入口仍不纳入。新应用需要显式接入自用名单，不能直接展示原始完整目录。
+- **供应商预设与新应用**：原始 `src/config/*ProviderPresets.ts` 和原始目录测试直接跟随上游；产品表单无需改动导入路径，由 `scripts/personal-presets-plugin.mjs` 在构建与测试期自动替换为 `personalProviderPresets.ts` 的过滤结果。若预检告警或上游新增了新的 `*ProviderPresets.ts`，必须同步在 `src/config/personalProviderPresets.ts` 与 `scripts/personal-presets-plugin.mjs` 登记并补测试，不能只靠界面隐藏。
 - **更新错误显示**：保留私有更新链路，并合入上游更准确的错误描述，避免退回只显示通用失败信息。
 
-解决后对具体文件执行 `git add -- "路径"`；确认继续删除的具体文件执行 `git rm -- "路径"`。不批量恢复整个目录。临时保存的指南用记录的 SHA 恢复：
-
-```powershell
-git stash apply "$syncGuideStash"
-```
-
-确认指南已恢复后再清理本次 stash；保留其他 stash。合并结果和同步记录完成后，在 README 中加入指南入口。
+每个文件解决后执行 `git add -- "路径"`，确认继续删除的文件执行 `git rm -- "路径"`（`rerere` 会记录已审阅的文本解法并在后续同类冲突中复用，但不能替代语义核对与测试）。全部解完后复查 `pnpm sync:conflicts` 确认为 0 冲突。
 
 ## 5. 版本和依赖
 
@@ -133,30 +137,29 @@ pnpm install --frozen-lockfile
 
 ## 6. 验证合并结果
 
-先检查冲突和自用约束：
+先检查冲突和自用不变量约束：
 
 ```powershell
-git diff --name-only --diff-filter=U
+pnpm sync:conflicts
 git diff --check
 git diff --cached --check
+pnpm exec vitest run tests/scripts/personal-fork-invariants.test.mjs tests/scripts/upstream-sync.test.mjs tests/config/personalProviderPresets.test.ts tests/config/ciWorkflow.test.ts
 git diff "$syncBefore" --stat
 git diff "$syncBefore" -- ".github/workflows" "scripts" "src-tauri/src/services/app_updater.rs" "src/lib/updater.ts"
 ```
 
 确认私有更新源、公钥、构建目标、发布回退和应用实际显示的供应商名单保持约定，且产品未重新带入推广内容。不要将私钥、Token 或本机真实配置写入日志。
 
-按变更范围验证。涉及这次的代理、供应商和用量模块时，执行前端全量检查及 Windows x64 后端测试：
+按变更范围验证。涉及代理、供应商、用量或大范围上游合并时，统一执行与云端 CI 1:1 对齐的本地门禁命令：
 
 ```powershell
-pnpm typecheck
-pnpm test:unit
-pnpm build:renderer
-cargo fmt --check --manifest-path "src-tauri/Cargo.toml"
-cargo clippy --locked --target x86_64-pc-windows-msvc --manifest-path "src-tauri/Cargo.toml" -- -D warnings
-cargo test --locked --jobs 1 --no-fail-fast --target x86_64-pc-windows-msvc --manifest-path "src-tauri/Cargo.toml" -- --test-threads=1
+pnpm ci:local
 ```
 
-前端测试包含私有更新、供应商和发布脚本测试。后端测试使用测试专用目录；核对 `src-tauri/tests/support.rs` 的隔离逻辑，避免操作本机真实配置。`--jobs 1` 限制编译并发，降低 Windows 大型调试库的内存压力；`--test-threads=1` 另外限制测试执行并发，两者作用不同。格式检查重点覆盖改动文件；若全量检查有原有问题，明确区分并记录，不把无关格式重排混进同步。
+该脚本依次执行版本校验、`pnpm typecheck`、**全量** `pnpm format:check`、`pnpm test:unit`、`pnpm build:renderer`、`cargo fmt --check`、Windows x64 `cargo clippy --locked --jobs 1 -- -D warnings` 与 `cargo test --locked --jobs 1 --no-fail-fast`，且单步失败不中断后续大项，末尾一次性汇总全部问题。定向复跑时可使用 `pnpm ci:local -- --frontend-only` 或 `pnpm ci:local -- --rust-only`。
+
+- **禁止再对全量验证使用“只检查改动文件 Prettier”或 `-- --test-threads=1`**：云端 CI 检查全量前端格式并默认并行执行 Rust 测试，本地若缩窄范围或改单线程会掩盖格式遗漏与进程级环境变量串扰。`--jobs 1` 仅用于限制编译并发内存，不影响测试并行执行。
+- 后端测试使用测试专用目录；核对 `src-tauri/tests/support.rs` 的隔离逻辑，避免操作本机真实配置。
 
 Windows 符号链接测试需要相应权限。若在创建测试链接时返回错误 1314，记录具体用例和未验证范围；`--no-fail-fast` 让其他测试目标继续执行。在具备符号链接权限的 Windows 环境复跑受影响用例，不修改断言掩盖失败，也不为同步源码自动修改系统设置。单独复跑某个用例时，可在 Cargo 参数中使用 `--lib` 或 `--test skill_sync`，后接完整用例名称，再加 `-- --exact`。
 
@@ -257,10 +260,12 @@ Windows 符号链接测试需要相应权限。若在创建测试链接时返回
 
 ## 自用差异隔离规则
 
-- `src/config/personalProviderPresets.ts` 是应用预设入口，原始目录保留上游全部条目。类型、协议辅助函数仍从原始模块导入。
-- 新增应用的派生预设同样通过个人模块过滤；Kimi / Oh My Pi / DSH 沿用原有五项国产供应商名单，官方账号登录入口独立保留。`presetModelMetadata.ts` 和 `ClaudeFormFields.tsx` 的模型/协议识别读取完整目录，确保已有供应商与手动配置仍可使用上游兼容修复。
-- `src/i18n/personal/` 只存自用新增和覆盖文案；五份 `locales/*.json` 保持上游原样。在初始化时递归覆盖，未覆盖字段继承上游。
-- `docs/personal/` 保留个人版改写，原始手册、发布说明与多语言介绍仅作上游参考。迁移时保留原有相对链接的实际目标。
+- 原始 `src/config/*ProviderPresets.ts` 保留上游全部条目；产品组件原样导入上游模块，由 `scripts/personal-presets-plugin.mjs`（接入 `vite.config.ts` / `vitest.config.ts`）在构建与测试期自动将预设数组替换为 `src/config/personalProviderPresets.ts` 的过滤结果，类型与辅助函数继续直接复用上游导出。
+- 仅 `src/components/providers/forms/ClaudeFormFields.tsx` 显式豁免拦截，与 `presetModelMetadata.ts` 一样读取完整上游目录做模型/协议识别，确保已有供应商与手动配置仍可使用上游兼容修复。
+- 新增上游 `*ProviderPresets.ts` 时，`pnpm sync:preflight` 与 `tests/scripts/personal-fork-invariants.test.mjs` 会拦截提醒，需在 `personalProviderPresets.ts` 和 `scripts/personal-presets-plugin.mjs` 登记。
+- `src/i18n/personal/` 只存自用新增和覆盖文案；原始 `locales/*.json` 保持上游原样，初始化时递归覆盖。
+- `docs/personal/` 保留个人版改写，原始手册、发布说明与多语言介绍仅作上游参考。
+- `.gitattributes` 的 `merge=ours` 仅用于 4 个纯自用覆写文件（`README.md`、`.github/CODEOWNERS`、`.github/workflows/ci.yml`、`release.yml`），由 `personal-fork-invariants.test.mjs` 锁定边界，不扩展到业务代码、锁文件或 `tauri.conf.json`。
 - `tests/config/personalProviderPresets.test.ts` 验证过滤后的名单、顺序、链接和模型参数继承；上游目录测试读取原始目录。
 - 不通过恢复参考数据改变私有更新、代理脚本、详细日志、路由生命周期或自用数据库迁移。
 

@@ -17,8 +17,8 @@ description: 将 CC Switch 自用版源码提交到 cloud-wyf/cc-switch，并通
 
 1. 检查工作区、合并状态、`origin/main`、已有 Tag/Release 和工具链；保留所有本地修改。
 2. 按实际已发布/已占用版本确定新版本，同步四处版本号、四语应用内摘要和中文发布说明。
-3. 完成对应范围的验证。前端回归与 Rust 大型编译错开；已有同源码检查结果可复用。
-4. 明确暂存本次文件，提交；有 `MERGE_HEAD` 时完成真实合并提交。创建新 Tag，正常推送`main` 和该 Tag，核对远程 SHA。
+3. 完成对应范围的验证：优先使用 `pnpm ci:local`（或 `-- --frontend-only` / `-- --rust-only`），确保**全量** `pnpm format:check` 与默认并行 `cargo test` 口径和云端 CI 一致；已有同源码检查结果可复用。
+4. 明确暂存本次文件，提交；有 `MERGE_HEAD` 时完成真实合并提交。**先仅推送 `main`，并等待该提交 SHA 对应的 `CI`（`ci.yml`）全部通过**；CI 若报确定的格式、编译或测试错误，先本地复现修复再推 `main`，禁止盲目 `gh run rerun`。CI 通过后再创建新 Tag 并推送 `refs/tags/<Tag>`，核对远程 SHA。
 5. 查找并复用同 Tag/SHA 的云端任务；默认不取消 Tag 推送已启动的发布。用户明确要求本机发布时，才取消同版本活动任务并确认结束。
 6. 预检通过后准备绑定确切 SHA 的 Release 草稿与说明，用 `pnpm release --tag ...` 触发或等待 GitHub 编译、签名、验签和上传，必须等任务结束。云端失败保留任务日志和草稿，不自动转本机；打 Tag 后修源码须换新修订号。本机发布的缓存复用和恢复按规范执行。
 7. 确认 Release 已发布，下载六个附件核对 SHA-256、签名和三个 Windows 更新入口；记录结果并给出版本链接。

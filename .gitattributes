@@ -36,3 +36,10 @@
 *.ttf binary
 *.exe binary
 *.dll binary
+
+# Personal fork files that intentionally replace upstream counterparts;
+# requires local `git config merge.ours.driver true` (see `pnpm git:setup`).
+README.md merge=ours
+.github/CODEOWNERS merge=ours
+.github/workflows/ci.yml merge=ours
+.github/workflows/release.yml merge=ours

@@ -7,16 +7,23 @@ const root = path.resolve(__dirname, "../..");
 const workflow = parse(
   readFileSync(path.join(root, ".github/workflows/ci.yml"), "utf8"),
 );
-const job = workflow.jobs["windows-x64"];
-const commands: string[] = job.steps.map(
+const frontendJob = workflow.jobs.frontend;
+const rustJob = workflow.jobs.rust;
+const frontendCommands: string[] = frontendJob.steps.map(
+  (step: { run?: string }) => step.run ?? "",
+);
+const rustCommands: string[] = rustJob.steps.map(
   (step: { run?: string }) => step.run ?? "",
 );
 
 describe("personal Windows CI", () => {
-  it("runs Windows x64 without restoring upstream platform matrices or schedules", () => {
-    expect(Object.keys(workflow.jobs)).toEqual(["windows-x64"]);
-    expect(job["runs-on"]).toBe("windows-2022");
-    expect(job.strategy?.matrix).toBeUndefined();
+  it("runs parallel frontend and rust Windows x64 jobs without upstream matrices or schedules", () => {
+    expect(Object.keys(workflow.jobs)).toEqual(["frontend", "rust"]);
+    for (const job of [frontendJob, rustJob]) {
+      expect(job["runs-on"]).toBe("windows-2022");
+      expect(job.strategy?.matrix).toBeUndefined();
+      expect(job.needs).toBeUndefined();
+    }
     expect(workflow.on.schedule).toBeUndefined();
     expect(workflow.on.push.branches).toContain("main");
     expect(workflow.on.pull_request.branches).toContain("main");
@@ -31,23 +38,27 @@ describe("personal Windows CI", () => {
       "pnpm test:unit",
       "pnpm build:renderer",
     ]) {
-      expect(commands).toContain(command);
+      expect(frontendCommands).toContain(command);
     }
   });
 
-  it("checks Rust formatting and uses locked Windows x64 compilation and tests", () => {
+  it("checks Rust formatting, keeps cache on failure, and uses locked Windows x64 compilation and tests", () => {
+    const rustCache = rustJob.steps.find((step: { uses?: string }) =>
+      step.uses?.startsWith("swatinem/rust-cache@"),
+    );
+    expect(rustCache?.with?.["cache-on-failure"]).toBe(true);
     expect(
-      commands.some((command) => command.startsWith("cargo fmt --check")),
+      rustCommands.some((command) => command.startsWith("cargo fmt --check")),
     ).toBe(true);
     for (const tool of ["clippy", "test"]) {
-      const command = commands.find((command) =>
+      const command = rustCommands.find((command) =>
         command.startsWith(`cargo ${tool} `),
       );
       expect(command).toContain("--locked");
       expect(command).toContain("--target x86_64-pc-windows-msvc");
     }
     expect(
-      commands.find((command) => command.startsWith("cargo clippy ")),
+      rustCommands.find((command) => command.startsWith("cargo clippy ")),
     ).toContain("-D warnings");
   });
 
@@ -56,7 +67,7 @@ describe("personal Windows CI", () => {
       path.join(root, "rust-toolchain.toml"),
       "utf8",
     ).match(/channel\s*=\s*"([^"]+)"/)?.[1];
-    const rust = job.steps.find((step: { uses?: string }) =>
+    const rust = rustJob.steps.find((step: { uses?: string }) =>
       step.uses?.startsWith("dtolnay/rust-toolchain@"),
     );
     expect(rust.with.toolchain).toBe(channel);

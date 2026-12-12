@@ -1,5 +1,3 @@
-// 协议识别用于已有供应商与手动配置，读取完整目录；可选名单由 ProviderForm 过滤。
-import { providerPresets } from "@/config/claudeProviderPresets";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Button } from "@/components/ui/button";
@@ -83,7 +81,10 @@ import {
   stripClaudeOneMMarker,
   type ClaudeModelEnvField,
 } from "./hooks/useModelState";
-import { type TemplateValueConfig } from "@/config/claudeProviderPresets";
+import {
+  providerPresets,
+  type TemplateValueConfig,
+} from "@/config/claudeProviderPresets";
 
 interface EndpointCandidate {
   url: string;
@@ -98,6 +99,8 @@ interface ClaudeFormFieldsProps {
   category?: ProviderCategory;
   shouldShowApiKeyLink: boolean;
   websiteUrl: string;
+  isPartner?: boolean;
+  partnerPromotionKey?: string;
 
   // GitHub Copilot OAuth
   isCopilotPreset?: boolean;
@@ -209,6 +212,8 @@ export function ClaudeFormFields({
   category,
   shouldShowApiKeyLink,
   websiteUrl,
+  isPartner,
+  partnerPromotionKey,
   isCopilotPreset,
   usesOAuth,
   isCopilotAuthenticated,
@@ -808,6 +813,8 @@ export function ClaudeFormFields({
           required
           shouldShowLink={shouldShowApiKeyLink}
           websiteUrl={websiteUrl}
+          isPartner={isPartner}
+          partnerPromotionKey={partnerPromotionKey}
         />
       )}
     </>

@@ -1,7 +1,3 @@
-import {
-  piProviderPresets,
-  ompProviderPresets,
-} from "@/config/personalProviderPresets";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { ChevronDown, ChevronRight, Plus, Trash2 } from "lucide-react";
@@ -70,9 +66,11 @@ import {
 } from "./helpers/yamlNode";
 import {
   OMP_API_FORMATS,
+  ompProviderPresets,
   type OmpProviderPreset,
 } from "@/config/ompProviderPresets";
 import {
+  piProviderPresets,
   type PiApiFormat,
   type PiProviderPreset,
 } from "@/config/piProviderPresets";
@@ -1734,6 +1732,8 @@ export function PiProviderForm({
               category={category}
               shouldShowLink={Boolean(selectedPreset?.apiKeyUrl)}
               websiteUrl={selectedPreset?.apiKeyUrl ?? ""}
+              isPartner={selectedPreset?.isPartner}
+              partnerPromotionKey={selectedPreset?.partnerPromotionKey}
             />
 
             <div className="space-y-2">

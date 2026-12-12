@@ -1,4 +1,3 @@
-import { copilotProviderPresets } from "@/config/personalProviderPresets";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useForm } from "react-hook-form";
 import { useTranslation } from "react-i18next";
@@ -41,6 +40,7 @@ import {
   copilotByokConfigOf,
   copilotEnvOf,
   copilotOfficialPreset,
+  copilotProviderPresets,
   emptyCopilotByokConfig,
   isCopilotOfficialCard,
   isValidCopilotProviderId,

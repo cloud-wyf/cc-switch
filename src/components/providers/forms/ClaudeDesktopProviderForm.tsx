@@ -1,4 +1,3 @@
-import { claudeDesktopProviderPresets } from "@/config/personalProviderPresets";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -45,6 +44,7 @@ import type {
 import type { OpenClawSuggestedDefaults } from "@/config/openclawProviderPresets";
 import {
   CLAUDE_DESKTOP_ROLE_ROUTE_IDS,
+  claudeDesktopProviderPresets,
   type ClaudeDesktopProviderPreset,
   type ClaudeDesktopRoleId,
 } from "@/config/claudeDesktopProviderPresets";
@@ -436,17 +436,21 @@ export function ClaudeDesktopProviderForm({
   const routes = needsModelMapping ? proxyRoutes : directRoutes;
   const setRoutes = needsModelMapping ? setProxyRoutes : setDirectRoutes;
 
-  // API Key 获取链接（与 Claude Code 表单同款，见 ClaudeFormFields）
+  // API Key 获取/邀请链接（与 Claude Code 表单同款，见 ClaudeFormFields）
   const apiKeyLinkCategory = activePreset?.category ?? initialData?.category;
-  const { shouldShowApiKeyLink, websiteUrl: apiKeyLinkWebsiteUrl } =
-    useApiKeyLink({
-      appId: "claude-desktop",
-      category: apiKeyLinkCategory,
-      selectedPresetId,
-      presetEntries,
-      formBaseUrl: baseUrl,
-      formWebsiteUrl: form.watch("websiteUrl") || "",
-    });
+  const {
+    shouldShowApiKeyLink,
+    websiteUrl: apiKeyLinkWebsiteUrl,
+    isPartner: apiKeyLinkIsPartner,
+    partnerPromotionKey: apiKeyLinkPromotionKey,
+  } = useApiKeyLink({
+    appId: "claude-desktop",
+    category: apiKeyLinkCategory,
+    selectedPresetId,
+    presetEntries,
+    formWebsiteUrl: form.watch("websiteUrl") || "",
+    formBaseUrl: baseUrl,
+  });
 
   const applyDesktopPreset = (preset: ClaudeDesktopProviderPreset) => {
     form.setValue("name", preset.nameKey ? t(preset.nameKey) : preset.name);
@@ -1124,6 +1128,8 @@ export function ClaudeDesktopProviderForm({
                 required
                 shouldShowLink={shouldShowApiKeyLink}
                 websiteUrl={apiKeyLinkWebsiteUrl}
+                isPartner={apiKeyLinkIsPartner}
+                partnerPromotionKey={apiKeyLinkPromotionKey}
               />
             )}
 

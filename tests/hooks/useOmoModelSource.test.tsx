@@ -36,7 +36,10 @@ vi.mock("@/lib/api", () => ({
 vi.mock("@/lib/api/model-fetch", () => ({
   getOpenCodeModels: mocks.getModels,
 }));
-vi.mock("@/config/opencodeProviderPresets", () => ({
+vi.mock("@/config/opencodeProviderPresets", async (importOriginal) => ({
+  ...(await importOriginal<
+    typeof import("@/config/opencodeProviderPresets")
+  >()),
   OPENCODE_PRESET_MODEL_VARIANTS: {
     "test-sdk": [
       {

@@ -33,13 +33,13 @@ import type { ProviderCategory } from "@/types";
 import {
   emptyKimiConfig,
   kimiConfigSchema,
+  kimiProviderPresets,
   kimiAccountPreset,
   KIMI_ACCOUNT_PRESET_ID,
   KIMI_PROVIDER_TYPES,
   KIMI_CAPABILITIES,
   type KimiProviderConfig,
 } from "@/config/kimiProviderPresets";
-import { kimiProviderPresets } from "@/config/personalProviderPresets";
 import { kimiPresetModelSources } from "@/config/presetModelMetadata";
 import {
   findRequestHeaderValue,

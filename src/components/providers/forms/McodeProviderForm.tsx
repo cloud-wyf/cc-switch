@@ -1,7 +1,3 @@
-import {
-  mcodeProviderPresets,
-  dshProviderPresets,
-} from "@/config/personalProviderPresets";
 import { useEffect, useState } from "react";
 import { z } from "zod";
 import { useForm } from "react-hook-form";
@@ -15,9 +11,11 @@ import { useDarkMode } from "@/hooks/useDarkMode";
 import { useProvidersQuery } from "@/lib/query/queries";
 import type { ProviderFormData } from "@/lib/schemas/provider";
 import type { OpenCodeModel, OpenCodeProviderOptions } from "@/types";
+import { mcodeProviderPresets } from "@/config/mcodeProviderPresets";
 import {
   DSH_ACCOUNT_PRESET_ID,
   dshAccountPreset,
+  dshProviderPresets,
 } from "@/config/dshProviderPresets";
 import { mcodePresetModelSources } from "@/config/presetModelMetadata";
 import { BasicFormFields } from "./BasicFormFields";
@@ -357,6 +355,8 @@ export function McodeProviderForm({
             category={category}
             shouldShowApiKeyLink={Boolean(preset?.apiKeyUrl)}
             websiteUrl={preset?.apiKeyUrl ?? ""}
+            isPartner={preset?.isPartner}
+            partnerPromotionKey={preset?.partnerPromotionKey}
             baseUrl={config.options?.baseURL ?? ""}
             onBaseUrlChange={(baseURL) => updateOptions({ baseURL })}
             headers={config.options?.headers ?? {}}

@@ -1,15 +1,13 @@
-import {
-  providerPresets,
-  codexProviderPresets,
-  geminiProviderPresets,
-  opencodeProviderPresets,
-  openclawProviderPresets,
-  hermesProviderPresets,
-  zcodeProviderPresets,
-} from "@/config/personalProviderPresets";
 import { useState, useEffect } from "react";
 import type { ProviderCategory } from "@/types";
 import type { AppId } from "@/lib/api";
+import { providerPresets } from "@/config/claudeProviderPresets";
+import { codexProviderPresets } from "@/config/codexProviderPresets";
+import { geminiProviderPresets } from "@/config/geminiProviderPresets";
+import { opencodeProviderPresets } from "@/config/opencodeProviderPresets";
+import { openclawProviderPresets } from "@/config/openclawProviderPresets";
+import { hermesProviderPresets } from "@/config/hermesProviderPresets";
+import { zcodeProviderPresets } from "@/config/zcodeProviderPresets";
 
 interface UseProviderCategoryProps {
   appId: AppId;

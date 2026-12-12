@@ -7,8 +7,8 @@
 用户在本项目说“发布”“发版”“发布当前修改”“打包并发布”，即授权执行以下完整流程：
 
 ```text
-检查变更 → 确定版本和发布说明 → 验证 → 提交源码
-→ 推送 main 和 Tag → 复用或触发同版本 GitHub Actions
+检查变更 → 确定版本和发布说明 → 本地验证 (pnpm ci:local) → 提交源码
+→ 推送 main 并等待该提交的 CI 通过 → 创建并推送 Tag → 复用或触发同版本 GitHub Actions
 → GitHub 编译与签名 → 上传草稿附件 → 发布 Release → 下载核验
 ```
 
@@ -79,37 +79,53 @@ node "scripts/validate-release.mjs"
 
 | 变更范围                   | 必要验证                                                                                                                |
 | -------------------------- | ----------------------------------------------------------------------------------------------------------------------- |
-| 前端/UI                    | `pnpm typecheck`、相关 Vitest 回归、修改文件的 Prettier 检查；最终发布任务自动执行前端生产构建                          |
-| 新增/修改应用内摘要        | `pnpm exec vitest run "tests/config/whatsNewEntries.test.ts" "tests/lib/whatsNew.test.ts"`                              |
+| 前端/UI                    | `pnpm ci:local -- --frontend-only`（含版本校验、类型检查、**全量** `pnpm format:check`、前端单测、前端构建）             |
+| 新增/修改应用内摘要        | `pnpm exec vitest run "tests/config/whatsNewEntries.test.ts" "tests/lib/whatsNew.test.ts"`，并确认全量 `pnpm format:check` 通过 |
 | 发布脚本、版本/更新链路    | `pnpm exec vitest run "tests/scripts/release.test.mjs" "tests/scripts/validate-release.test.mjs"`，以及受影响的更新测试 |
-| Rust 后端                  | Rust fmt、对应回归；涉及广泛接口或行为时运行 Windows x64 Clippy 和后端测试                                              |
-| 大范围上游合并、跨模块变更 | 前端全量、Clippy、Windows x64 后端完整测试，并记录实际限制                                                              |
+| Rust 后端                  | `pnpm ci:local -- --rust-only`（Rust fmt、Windows x64 Clippy、**默认并行**后端测试）                                    |
+| 大范围上游合并、跨模块变更 | `pnpm ci:local`（与 `.github/workflows/ci.yml` 1:1 对齐的全量前后端门禁），并记录实际限制                                |
 | 纯文档                     | 内容、链接及格式检查；用户仅要求文档提交时不要求应用发版                                                                |
 
-`.mjs` 发布测试由 Vitest 执行，不能用 `node --test`。前端测试与大型编译错开，避免资源争抢导致首次模块加载超时。同一源码已完成的检查可复用，只复跑后续变更影响的部分；不要为小型 UI 变更无差别重跑全部 Rust 测试。
+`.mjs` 发布测试由 Vitest 执行，不能用 `node --test`。`pnpm ci:local` 内置先前端后后端的串行调度，避免资源争抢；并保留 `--jobs 1` 限制 Rust 编译内存，**不加 `-- --test-threads=1`**，确保测试并发模型与云端 CI 一致。同一源码已完成的检查可复用，只复跑后续变更影响的部分；但推送前必须确保**全量** `pnpm format:check` 已在最终代码上通过。
 
-后端完整检查的项目用法：
+如需手工运行后端全量检查，使用与 `pnpm ci:local` 一致的命令：
 
 ```powershell
 cargo fmt --check --manifest-path "src-tauri/Cargo.toml"
 cargo clippy --locked --jobs 1 --target x86_64-pc-windows-msvc --manifest-path "src-tauri/Cargo.toml" -- -D warnings
-cargo test --locked --jobs 1 --no-fail-fast --target x86_64-pc-windows-msvc --manifest-path "src-tauri/Cargo.toml" -- --test-threads=1
+cargo test --locked --jobs 1 --no-fail-fast --target x86_64-pc-windows-msvc --manifest-path "src-tauri/Cargo.toml"
 ```
 
 测试使用隔离目录，不使用日常配置。新失败必须调查；不能直接忽略。已确认的既有 Windows 符号链接权限限制（错误 1314）逐项记录为未验证，不自动修改系统权限，不把未跑的云端 CI 写成通过。金标文件的真实输出空白不为消除 `diff --check` 提示而随意改动。
 
-## 4. 提交并推送本次版本
+## 4. 提交、等待 CI 通过后再推送 Tag
 
 1. 用明确路径暂存本次源码、重命名/删除、版本、摘要及相关文档；核对暂存差异和剩余工作区。发布源码应完整提交，工作区需干净。
 2. 提交本次修改。已有 `MERGE_HEAD` 时完成真实合并提交并检查父提交。
 3. 从四处一致的应用版本确定 `$releaseTag`，记录 `$releaseHead`。这些变量必须来自实际检查，下面的命令不能跳过预检直接粘贴。
-4. 新版本创建附注 Tag；重试已有版本时只核验，不重复创建或移动 Tag。
+4. **先只推送 `main`，并等待该 `$releaseHead` 对应的 `CI`（`ci.yml`）全部通过，再创建并推送 `v*` Tag**。不要在 CI 尚未通过时把 `main` 和 Tag 一起推送，避免 CI 报错后白占版本号和 Tag。
 
 ```powershell
 $releaseTag = "v$((Get-Content -Raw "package.json" | ConvertFrom-Json).version)"
 $releaseHead = (git rev-parse HEAD).Trim()
+git push origin main
+```
+
+推送 `main` 后查询并等待同一 `$releaseHead` 的 `ci.yml` 运行成功：
+
+```powershell
+gh run list --repo cloud-wyf/cc-switch --workflow ci.yml --commit "$releaseHead" --json databaseId,status,conclusion,url
+gh run watch <ciRunId> --repo cloud-wyf/cc-switch --exit-status
+```
+
+- 若本次 `CI` 失败且日志显示确定的格式、编译、Clippy 或测试断言报错，**禁止直接 `gh run rerun`**；必须先在本地通过 `pnpm ci:local`（或对应子项）同条件复现并修复，再提交推送 `main` 重新跑通 CI（此时尚未创建 Tag，无需递增修订号）。只有确认是 GitHub Runner 基础设施中断或网络超时等瞬时故障，才允许重跑。
+- 仅修改 `paths-ignore` 列表内文档且不会触发 `ci.yml` 时才跳过等待（常规应用发版含版本文件和摘要，一定会触发 CI）。
+
+CI 全部通过后，再创建附注 Tag 并推送（重试已有未发布版本时只核验，不重复创建或移动 Tag）：
+
+```powershell
 git tag -a "$releaseTag" -m "CC Switch $releaseTag (Windows x64)"
-git push --atomic origin main "refs/tags/$releaseTag"
+git push origin "refs/tags/$releaseTag"
 ```
 
 每条命令检查退出码，失败不继续。推送后核对远程 `main`、Tag 解引用到的提交都等于 `$releaseHead`。只推本仓库和本次 Tag，不使用 `--force`、`--tags`、`reset --hard`。大量文件可使用 Git 的 `--pathspec-from-file`，避免 Windows 参数长度限制。

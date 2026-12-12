@@ -129,6 +129,10 @@ export function useApiKeyLink({
     return formWebsiteUrl || "";
   }, [linkPreset, formWebsiteUrl]);
 
+  // 提取合作伙伴信息
+  const isPartner = linkPreset?.isPartner ?? false;
+  const partnerPromotionKey = linkPreset?.partnerPromotionKey;
+
   return {
     shouldShowApiKeyLink:
       appId === "claude" ||
@@ -143,7 +147,7 @@ export function useApiKeyLink({
         ? shouldShowApiKeyLink
         : false,
     websiteUrl: getWebsiteUrl,
-    isPartner: linkPreset?.isPartner ?? false,
-    partnerPromotionKey: linkPreset?.partnerPromotionKey,
+    isPartner,
+    partnerPromotionKey,
   };
 }

@@ -1,4 +1,3 @@
-import { universalProviderPresets } from "@/config/personalProviderPresets";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { useTranslation } from "react-i18next";
@@ -25,7 +24,10 @@ import type { OmpProviderPreset } from "@/config/ompProviderPresets";
 import type { QoderProviderPreset } from "@/config/qoderProviderPresets";
 import type { ProviderCategory } from "@/types";
 import type { AppId } from "@/lib/api";
-import { type UniversalProviderPreset } from "@/config/universalProviderPresets";
+import {
+  universalProviderPresets,
+  type UniversalProviderPreset,
+} from "@/config/universalProviderPresets";
 import { cn } from "@/lib/utils";
 import { usePresetStep } from "./presetStep";
 import { SegmentedControl } from "@/components/ui/segmented-control";

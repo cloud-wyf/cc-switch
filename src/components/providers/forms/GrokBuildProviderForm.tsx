@@ -1,4 +1,3 @@
-import { grokBuildProviderPresets } from "@/config/personalProviderPresets";
 import { useEffect, useMemo, useState } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -37,6 +36,7 @@ import { ProviderPresetSelector } from "./ProviderPresetSelector";
 import { InactiveFieldsPanel } from "./InactiveFieldsPanel";
 import {
   grokBuildOfficialPreset,
+  grokBuildProviderPresets,
   type GrokBuildProviderPreset,
 } from "@/config/grokBuildProviderPresets";
 import {
@@ -538,6 +538,8 @@ export function GrokBuildProviderForm({
               category={category}
               shouldShowApiKeyLink={Boolean(apiKeyLinkUrl)}
               websiteUrl={apiKeyLinkUrl}
+              isPartner={isPartner}
+              partnerPromotionKey={partnerPromotionKey}
               shouldShowSpeedTest
               codexBaseUrl={baseUrl}
               onBaseUrlChange={(value) => {
