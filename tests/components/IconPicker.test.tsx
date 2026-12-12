@@ -125,7 +125,9 @@ describe("IconPicker my icons", () => {
       { id: "a", name: "Relay A", data: CUSTOM, createdAt: 1 },
       { id: "b", name: "Other", data: OTHER, createdAt: 2 },
     ]);
-    renderPicker({ value: "claude" });
+    const client = createTestQueryClient();
+    client.setQueryData(customIconKeys.all, await customIconsApi.list());
+    renderPicker({ value: "claude" }, client);
     await screen.findByRole("button", { name: "Relay A" });
 
     fireEvent.change(screen.getByRole("textbox"), {
@@ -156,7 +158,9 @@ describe("IconPicker my icons", () => {
   it("renames and deletes library icons without touching the selection", async () => {
     setCustomIcons([{ id: "a", name: "Old", data: CUSTOM, createdAt: 1 }]);
     const onValueChange = vi.fn();
-    renderPicker({ value: "claude", onValueChange });
+    const client = createTestQueryClient();
+    client.setQueryData(customIconKeys.all, await customIconsApi.list());
+    renderPicker({ value: "claude", onValueChange }, client);
     await screen.findByRole("button", { name: "Old" });
 
     fireEvent.click(screen.getByLabelText("iconPicker.rename"));
