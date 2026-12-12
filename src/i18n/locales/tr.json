@@ -316,7 +316,13 @@
         "modelIssue": "Model {{model}}: {{reason}}",
         "caCertPath": "CA sertifikası (isteğe bağlı)",
         "caCertPathHelp": "Uç nokta kendinden imzalı veya kurum içi bir sertifika kullanıyorsa PEM dosyasının yolunu girin.",
-        "caCertDirectOnly": "CA sertifikası ayarlanırsa bu kart yalnızca doğrudan bağlanır; yönlendirme olarak kullanılamaz ve birleştirmeye katılamaz."
+        "caCertDirectOnly": "CA sertifikası ayarlanırsa bu kart yalnızca doğrudan bağlanır; yönlendirme olarak kullanılamaz ve birleştirmeye katılamaz.",
+        "streamOff": "Üst akıştan akışsız yanıt iste",
+        "streamOffHelp": "Bu sağlayıcıdan tam yanıt ister (Gemini için :generateContent, OpenAI uyumlu için stream: false) ve agy'ye SSE akışı olarak döndürür. Akışı takılan veya boş dönen aktarıcılar için uygundur. Yalnızca Yönlendirme veya Birleştirme modunda çalışır; her model satırındaki düğmeyle ayrı ayrı geçersiz kılınabilir.",
+        "modelStreamOffEnable": "Akışsız: şu an akışlı, akışsız yapmak için tıklayın",
+        "modelStreamOffDisable": "Akışsız (etkin): akışlıya dönmek için tıklayın",
+        "modelStreamOffInherited": "Akışsız (sağlayıcıdan devralındı): akışlı yapmak için tıklayın",
+        "modelStreamOffOverrideStream": "Akışlı (sağlayıcıyı geçersiz kılar): sağlayıcıyı izlemek için tıklayın"
       },
       "gemini": {
         "model": "Model",

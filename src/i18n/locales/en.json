@@ -316,7 +316,13 @@
         "modelIssue": "Model {{model}}: {{reason}}",
         "caCertPath": "CA certificate (optional)",
         "caCertPathHelp": "If the endpoint uses a self-signed or internal certificate, enter the path to its PEM file.",
-        "caCertDirectOnly": "With a CA certificate set, this card can only connect directly; it can't be the route or join Aggregation."
+        "caCertDirectOnly": "With a CA certificate set, this card can only connect directly; it can't be the route or join Aggregation.",
+        "streamOff": "Request upstream non-streaming",
+        "streamOffHelp": "Ask this provider for whole replies (:generateContent for Gemini, stream: false for OpenAI-compatible) and synthesize an SSE stream back to agy. Useful for relays whose streams hang or return empty. Only takes effect in Routing or Aggregation mode; individual models can override it with the button on each row.",
+        "modelStreamOffEnable": "Non-streaming: currently streaming, click to request non-streaming",
+        "modelStreamOffDisable": "Non-streaming (enabled): click to switch back to streaming",
+        "modelStreamOffInherited": "Non-streaming (inherited from provider): click to override as streaming",
+        "modelStreamOffOverrideStream": "Streaming (overrides provider): click to follow provider non-streaming"
       },
       "gemini": {
         "model": "Model",

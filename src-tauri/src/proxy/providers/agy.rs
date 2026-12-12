@@ -13,15 +13,20 @@
 //! `<模型>@<档位>` 生效，去掉标记、覆盖一个生成参数，不碰对话内容，没选变体的请求一个
 //! 字节都不改。用量记录用的 ID 从请求的 `labels` 里读（[`session_usage_id`]），只读不改。
 
-use serde_json::{json, Value};
+use std::time::Duration;
+
+use bytes::Bytes;
+use serde_json::{json, Map, Value};
 
 use super::{AuthInfo, AuthStrategy, ProviderAdapter};
 use crate::live::project::agy::{
-    gateway_url, row_custom_headers, row_wire_protocol, split_effort_marker, GOOGLE_GEMINI_API_URL,
-    GOOG_API_KEY_HEADER, WIRE_OPENAI,
+    gateway_url, row_custom_headers, row_stream_off, row_wire_protocol, split_effort_marker,
+    GOOGLE_GEMINI_API_URL, GOOG_API_KEY_HEADER, WIRE_OPENAI,
 };
 use crate::provider::Provider;
 use crate::proxy::error::ProxyError;
+use crate::proxy::hyper_client::ProxyResponse;
+use crate::proxy::response_processor::{read_decoded_body, strip_entity_headers_for_rebuilt_body};
 
 pub struct AgyAdapter;
 
@@ -174,6 +179,251 @@ fn set_thinking_level(body: &mut Value, level: &str) {
         .expect("thinkingConfig is an object");
     thinking.remove("thinkingBudget");
     thinking.insert("thinkingLevel".into(), json!(level));
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum AgyStreamOffProtocol {
+    Genai,
+    OpenAi,
+}
+
+/// 当供应商或当前模型启用了非流式请求（`gateway.streamOff` / `modelOptions[model].streamOff`）
+/// 且原请求为流式生成请求时，改写发往上游的 endpoint 与 body：
+/// - genai：`:streamGenerateContent` → `:generateContent`，并移除 query 中的 `alt` 参数；
+/// - openai：将顶层 `"stream": true` 改为 `false`，并移除顶层 `stream_options`。
+///
+/// 未启用或原请求本就非流时返回 `None`，请求不动。
+pub fn rewrite_stream_off_request(
+    provider: &Provider,
+    endpoint: &str,
+    body: &mut Value,
+) -> Option<(AgyStreamOffProtocol, String)> {
+    let (path, query) = match endpoint.split_once('?') {
+        Some((path, query)) => (path, Some(query)),
+        None => (endpoint, None),
+    };
+    let model = request_model_id(path, body);
+    if !row_stream_off(&provider.settings_config, model.as_deref()) {
+        return None;
+    }
+
+    if path.starts_with("/v1beta/") {
+        let head = path.strip_suffix(":streamGenerateContent")?;
+        let mut rewritten = format!("{head}:generateContent");
+        if let Some(query) = query {
+            let kept: Vec<&str> = query
+                .split('&')
+                .filter(|pair| {
+                    !pair.is_empty() && pair.split_once('=').map_or(*pair, |(key, _)| key) != "alt"
+                })
+                .collect();
+            if !kept.is_empty() {
+                rewritten.push('?');
+                rewritten.push_str(&kept.join("&"));
+            }
+        }
+        return Some((AgyStreamOffProtocol::Genai, rewritten));
+    }
+
+    if path == "/v1/chat/completions" {
+        if body.get("stream").and_then(Value::as_bool) != Some(true) {
+            return None;
+        }
+        let object = body.as_object_mut()?;
+        object.insert("stream".into(), json!(false));
+        object.remove("stream_options");
+        return Some((AgyStreamOffProtocol::OpenAi, endpoint.to_string()));
+    }
+
+    None
+}
+
+/// 将上游返回的 2xx 非流整包响应合成为对应协议的 SSE 事件流，使客户端照常按流读取。
+/// 非 2xx、上游仍返回 `text/event-stream`、或响应体不是预期的整包 JSON 时原样透传。
+pub async fn wrap_whole_response_as_sse(
+    protocol: AgyStreamOffProtocol,
+    response: ProxyResponse,
+    body_timeout: Duration,
+) -> Result<ProxyResponse, ProxyError> {
+    if !response.status().is_success() || response.is_sse() {
+        return Ok(response);
+    }
+
+    let (mut headers, status, body_bytes) =
+        read_decoded_body(response, "Antigravity", body_timeout).await?;
+
+    let Some(sse_bytes) = whole_body_to_sse(protocol, &body_bytes) else {
+        return Ok(ProxyResponse::buffered(status, headers, body_bytes));
+    };
+
+    strip_entity_headers_for_rebuilt_body(&mut headers);
+    headers.insert(
+        http::header::CONTENT_TYPE,
+        http::HeaderValue::from_static("text/event-stream; charset=utf-8"),
+    );
+    Ok(ProxyResponse::buffered(
+        status,
+        headers,
+        Bytes::from(sse_bytes),
+    ))
+}
+
+/// 将非流整包 JSON 转换为 SSE 字节流；已是 SSE 或非预期 JSON 结构时返回 `None`。
+pub fn whole_body_to_sse(protocol: AgyStreamOffProtocol, body: &[u8]) -> Option<Vec<u8>> {
+    let trimmed = trim_ascii_start(body);
+    if trimmed.is_empty() || starts_like_sse(trimmed) {
+        return None;
+    }
+    match protocol {
+        AgyStreamOffProtocol::Genai => genai_whole_to_sse(trimmed),
+        AgyStreamOffProtocol::OpenAi => openai_chat_whole_to_sse(trimmed),
+    }
+}
+
+fn trim_ascii_start(mut bytes: &[u8]) -> &[u8] {
+    while let Some((first, rest)) = bytes.split_first() {
+        if matches!(first, b' ' | b'\t' | b'\r' | b'\n') {
+            bytes = rest;
+        } else {
+            break;
+        }
+    }
+    bytes
+}
+
+fn starts_like_sse(trimmed: &[u8]) -> bool {
+    trimmed.starts_with(b"data:") || trimmed.starts_with(b"event:") || trimmed.starts_with(b":")
+}
+
+fn genai_whole_to_sse(trimmed: &[u8]) -> Option<Vec<u8>> {
+    let parsed: Value = serde_json::from_slice(trimmed).ok()?;
+    let parts: Vec<&Value> = match &parsed {
+        Value::Object(_) => vec![&parsed],
+        Value::Array(items) if !items.is_empty() && items.iter().all(Value::is_object) => {
+            items.iter().collect()
+        }
+        _ => return None,
+    };
+
+    let mut out = Vec::new();
+    for part in parts {
+        let line = serde_json::to_string(part).ok()?;
+        out.extend_from_slice(b"data: ");
+        out.extend_from_slice(line.as_bytes());
+        out.extend_from_slice(b"\n\n");
+    }
+    Some(out)
+}
+
+fn openai_chat_whole_to_sse(trimmed: &[u8]) -> Option<Vec<u8>> {
+    let mut root = match serde_json::from_slice::<Value>(trimmed).ok()? {
+        Value::Object(map) => map,
+        _ => return None,
+    };
+    let choices = match root.remove("choices")? {
+        Value::Array(items) if !items.is_empty() => items,
+        _ => return None,
+    };
+
+    let usage = root.remove("usage").filter(|v| !v.is_null());
+    let mut base = Map::new();
+    for key in [
+        "id",
+        "created",
+        "model",
+        "system_fingerprint",
+        "service_tier",
+    ] {
+        if let Some(value) = root.remove(key) {
+            base.insert(key.into(), value);
+        }
+    }
+    base.insert("object".into(), json!("chat.completion.chunk"));
+
+    let mut delta_choices = Vec::with_capacity(choices.len());
+    let mut end_choices = Vec::with_capacity(choices.len());
+
+    for (pos, choice) in choices.into_iter().enumerate() {
+        let mut choice = match choice {
+            Value::Object(map) => map,
+            _ => return None,
+        };
+        let index = choice.remove("index").unwrap_or_else(|| json!(pos));
+        let mut finish_reason = choice.remove("finish_reason").unwrap_or(Value::Null);
+        let logprobs = choice.remove("logprobs").filter(|v| !v.is_null());
+        let mut delta = match choice.remove("message") {
+            Some(Value::Object(msg)) => msg,
+            _ => Map::new(),
+        };
+
+        if let Some(Value::Array(calls)) = delta.remove("tool_calls") {
+            let total = calls.len();
+            let mut kept = Vec::new();
+            for call in calls {
+                let Value::Object(call_obj) = call else {
+                    continue;
+                };
+                let valid_name = call_obj
+                    .get("function")
+                    .and_then(|f| f.get("name"))
+                    .and_then(Value::as_str)
+                    .is_some_and(|name| !name.is_empty());
+                if valid_name {
+                    kept.push(call_obj);
+                }
+            }
+            if kept.is_empty() {
+                if finish_reason.as_str() == Some("tool_calls") {
+                    finish_reason = json!("stop");
+                }
+            } else {
+                let reindex = kept.len() < total;
+                for (n, call) in kept.iter_mut().enumerate() {
+                    if reindex || !call.contains_key("index") {
+                        call.insert("index".into(), json!(n));
+                    }
+                }
+                delta.insert(
+                    "tool_calls".into(),
+                    Value::Array(kept.into_iter().map(Value::Object).collect()),
+                );
+            }
+        }
+
+        let mut delta_choice = Map::new();
+        delta_choice.insert("index".into(), index.clone());
+        delta_choice.insert("delta".into(), Value::Object(delta));
+        delta_choice.insert("finish_reason".into(), Value::Null);
+        if let Some(lp) = logprobs {
+            delta_choice.insert("logprobs".into(), lp);
+        }
+        delta_choices.push(Value::Object(delta_choice));
+
+        let mut end_choice = Map::new();
+        end_choice.insert("index".into(), index);
+        end_choice.insert("delta".into(), json!({}));
+        end_choice.insert("finish_reason".into(), finish_reason);
+        end_choices.push(Value::Object(end_choice));
+    }
+
+    let mut first = base.clone();
+    first.insert("choices".into(), Value::Array(delta_choices));
+
+    let mut second = base;
+    second.insert("choices".into(), Value::Array(end_choices));
+    if let Some(usage) = usage {
+        second.insert("usage".into(), usage);
+    }
+
+    let mut out = Vec::new();
+    for event in [Value::Object(first), Value::Object(second)] {
+        let line = serde_json::to_string(&event).ok()?;
+        out.extend_from_slice(b"data: ");
+        out.extend_from_slice(line.as_bytes());
+        out.extend_from_slice(b"\n\n");
+    }
+    out.extend_from_slice(b"data: [DONE]\n\n");
+    Some(out)
 }
 
 impl ProviderAdapter for AgyAdapter {
@@ -417,5 +667,215 @@ mod tests {
             upstream_headers(&relay),
             [("X-Team".to_string(), "1".to_string())]
         );
+    }
+
+    #[test]
+    fn stream_off_rewrites_genai_and_openai_streaming_requests_by_provider_and_model() {
+        let provider_on = row(json!({
+            "env": {"GEMINI_API_KEY": "k"},
+            "gateway": {
+                "streamOff": true,
+                "modelOptions": {
+                    "gemini-stream": {"streamOff": false},
+                    "deepseek-stream": {"streamOff": false},
+                }
+            }
+        }));
+
+        let mut body = json!({"contents": []});
+        let (proto, endpoint) = rewrite_stream_off_request(
+            &provider_on,
+            "/v1beta/models/gemini-whole:streamGenerateContent?alt=sse&key=abc",
+            &mut body,
+        )
+        .unwrap();
+        assert_eq!(proto, AgyStreamOffProtocol::Genai);
+        assert_eq!(
+            endpoint,
+            "/v1beta/models/gemini-whole:generateContent?key=abc"
+        );
+
+        // 单个模型覆盖为流式时不改写
+        assert!(rewrite_stream_off_request(
+            &provider_on,
+            "/v1beta/models/gemini-stream:streamGenerateContent?alt=sse",
+            &mut body,
+        )
+        .is_none());
+
+        // 非流请求本身不动
+        assert!(rewrite_stream_off_request(
+            &provider_on,
+            "/v1beta/models/gemini-whole:generateContent",
+            &mut body,
+        )
+        .is_none());
+
+        // OpenAI 协议：stream -> false 且移除 stream_options
+        let mut chat_body = json!({
+            "model": "deepseek-whole",
+            "stream": true,
+            "stream_options": {"include_usage": true},
+            "messages": [{"role": "user", "content": "hi"}],
+        });
+        let (proto, endpoint) =
+            rewrite_stream_off_request(&provider_on, "/v1/chat/completions", &mut chat_body)
+                .unwrap();
+        assert_eq!(proto, AgyStreamOffProtocol::OpenAi);
+        assert_eq!(endpoint, "/v1/chat/completions");
+        assert_eq!(chat_body["stream"], false);
+        assert!(chat_body.get("stream_options").is_none());
+
+        // 供应商默认流式、单模型覆盖非流
+        let model_only = row(json!({
+            "env": {"GEMINI_API_KEY": "k"},
+            "gateway": {
+                "modelOptions": {"gemini-whole": {"streamOff": true}}
+            }
+        }));
+        let (proto, endpoint) = rewrite_stream_off_request(
+            &model_only,
+            "/v1beta/models/gemini-whole:streamGenerateContent?alt=sse",
+            &mut body,
+        )
+        .unwrap();
+        assert_eq!(proto, AgyStreamOffProtocol::Genai);
+        assert_eq!(endpoint, "/v1beta/models/gemini-whole:generateContent");
+        assert!(rewrite_stream_off_request(
+            &model_only,
+            "/v1beta/models/gemini-other:streamGenerateContent?alt=sse",
+            &mut body,
+        )
+        .is_none());
+    }
+
+    #[test]
+    fn whole_body_to_sse_handles_genai_object_array_and_openai_chat() {
+        let pretty_genai =
+            b"{\n  \"candidates\": [{\"content\": {\"parts\": [{\"text\": \"hi\"}]}}]\n}";
+        let sse = whole_body_to_sse(AgyStreamOffProtocol::Genai, pretty_genai).unwrap();
+        let text = String::from_utf8(sse).unwrap();
+        assert_eq!(
+            text,
+            "data: {\"candidates\":[{\"content\":{\"parts\":[{\"text\":\"hi\"}]}}]}\n\n"
+        );
+
+        let array_genai =
+            br#"[{"candidates":[{"index":0}]},{"usageMetadata":{"totalTokenCount":3}}]"#;
+        let sse = whole_body_to_sse(AgyStreamOffProtocol::Genai, array_genai).unwrap();
+        let text = String::from_utf8(sse).unwrap();
+        assert_eq!(
+            text,
+            "data: {\"candidates\":[{\"index\":0}]}\n\ndata: {\"usageMetadata\":{\"totalTokenCount\":3}}\n\n"
+        );
+
+        // 已经是 SSE 文本时不二次包装
+        assert!(whole_body_to_sse(AgyStreamOffProtocol::Genai, b"data: {}\n\n").is_none());
+
+        let chat = json!({
+            "id": "chatcmpl-1",
+            "object": "chat.completion",
+            "created": 1234,
+            "model": "deepseek-v4",
+            "choices": [{
+                "index": 0,
+                "message": {
+                    "role": "assistant",
+                    "reasoning_content": "step",
+                    "content": "ok",
+                    "tool_calls": [
+                        {"id": "bad", "type": "function", "function": {"name": "", "arguments": "{}"}},
+                        {"id": "call_1", "type": "function", "function": {"name": "read", "arguments": "{\"p\":\"a\"}"}}
+                    ]
+                },
+                "finish_reason": "tool_calls"
+            }],
+            "usage": {"prompt_tokens": 10, "completion_tokens": 5, "total_tokens": 15}
+        });
+        let sse = whole_body_to_sse(
+            AgyStreamOffProtocol::OpenAi,
+            &serde_json::to_vec(&chat).unwrap(),
+        )
+        .unwrap();
+        let text = String::from_utf8(sse).unwrap();
+        let frames: Vec<&str> = text.split("\n\n").filter(|s| !s.is_empty()).collect();
+        assert_eq!(frames.len(), 3);
+        let first: Value = serde_json::from_str(frames[0].strip_prefix("data: ").unwrap()).unwrap();
+        let second: Value =
+            serde_json::from_str(frames[1].strip_prefix("data: ").unwrap()).unwrap();
+        assert_eq!(frames[2], "data: [DONE]");
+
+        assert_eq!(first["object"], "chat.completion.chunk");
+        assert_eq!(first["choices"][0]["delta"]["content"], "ok");
+        assert_eq!(first["choices"][0]["delta"]["reasoning_content"], "step");
+        assert_eq!(
+            first["choices"][0]["delta"]["tool_calls"]
+                .as_array()
+                .unwrap()
+                .len(),
+            1
+        );
+        assert_eq!(first["choices"][0]["delta"]["tool_calls"][0]["index"], 0);
+        assert_eq!(
+            first["choices"][0]["delta"]["tool_calls"][0]["id"],
+            "call_1"
+        );
+        assert!(first["choices"][0]["finish_reason"].is_null());
+
+        assert_eq!(second["choices"][0]["finish_reason"], "tool_calls");
+        assert_eq!(second["usage"]["total_tokens"], 15);
+    }
+
+    #[tokio::test]
+    async fn wrap_whole_response_as_sse_sets_headers_and_passes_through_existing_sse_or_errors() {
+        let mut headers = http::HeaderMap::new();
+        headers.insert(
+            http::header::CONTENT_TYPE,
+            http::HeaderValue::from_static("application/json"),
+        );
+        headers.insert(
+            http::header::CONTENT_LENGTH,
+            http::HeaderValue::from_static("20"),
+        );
+        let response = ProxyResponse::buffered(
+            http::StatusCode::OK,
+            headers,
+            Bytes::from_static(br#"{"candidates":[]}"#),
+        );
+        let wrapped = wrap_whole_response_as_sse(
+            AgyStreamOffProtocol::Genai,
+            response,
+            Duration::from_secs(5),
+        )
+        .await
+        .unwrap();
+        assert!(wrapped.is_sse());
+        assert!(wrapped
+            .headers()
+            .get(http::header::CONTENT_LENGTH)
+            .is_none());
+        let body = wrapped.bytes_with_limit(1024).await.unwrap();
+        assert_eq!(&body[..], b"data: {\"candidates\":[]}\n\n");
+
+        // 4xx 原样透传
+        let mut err_headers = http::HeaderMap::new();
+        err_headers.insert(
+            http::header::CONTENT_TYPE,
+            http::HeaderValue::from_static("application/json"),
+        );
+        let err_resp = ProxyResponse::buffered(
+            http::StatusCode::BAD_REQUEST,
+            err_headers,
+            Bytes::from_static(br#"{"error":"bad"}"#),
+        );
+        let kept = wrap_whole_response_as_sse(
+            AgyStreamOffProtocol::Genai,
+            err_resp,
+            Duration::from_secs(5),
+        )
+        .await
+        .unwrap();
+        assert!(!kept.is_sse());
+        assert_eq!(kept.status(), http::StatusCode::BAD_REQUEST);
     }
 }

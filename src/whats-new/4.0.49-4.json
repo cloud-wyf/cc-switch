@@ -1,0 +1,19 @@
+{
+  "version": "4.0.49-4",
+  "items": [
+    {
+      "type": "new",
+      "zh": "Antigravity 路由支持供应商与模型级非流请求并合成 SSE",
+      "zh-TW": "Antigravity 路由支援供應商與模型級非串流請求並合成 SSE",
+      "en": "Antigravity routing adds provider and per-model non-streaming upstream requests",
+      "ja": "Antigravity ルーティングでプロバイダー別・モデル別の非ストリーミング要求に対応"
+    },
+    {
+      "type": "improve",
+      "zh": "Antigravity 模型列表新增单行非流切换按钮，支持覆盖供应商默认设置",
+      "zh-TW": "Antigravity 模型列表新增單列非串流切換按鈕，支援覆寫供應商預設",
+      "en": "Antigravity model rows add a quick non-streaming toggle button to override provider defaults",
+      "ja": "Antigravity のモデル行に非ストリーミング切替ボタンを追加し個別上書きに対応"
+    }
+  ]
+}

@@ -316,7 +316,13 @@
         "modelIssue": "Modell {{model}}: {{reason}}",
         "caCertPath": "CA-Zertifikat (optional)",
         "caCertPathHelp": "Wenn der Endpunkt ein selbstsigniertes oder internes Zertifikat verwendet, geben Sie den Pfad zur PEM-Datei an.",
-        "caCertDirectOnly": "Mit einem CA-Zertifikat kann diese Karte nur direkt verbinden; sie kann weder als Route dienen noch an der Aggregation teilnehmen."
+        "caCertDirectOnly": "Mit einem CA-Zertifikat kann diese Karte nur direkt verbinden; sie kann weder als Route dienen noch an der Aggregation teilnehmen.",
+        "streamOff": "Upstream ohne Streaming anfragen",
+        "streamOffHelp": "Fordert vollständige Antworten vom Anbieter an (:generateContent für Gemini, stream: false für OpenAI-kompatibel) und liefert sie als SSE-Stream an agy zurück. Hilft bei Relays mit hängenden oder leeren Streams. Gilt nur im Routing- oder Aggregationsmodus; einzelne Modelle können dies in ihrer Zeile überschreiben.",
+        "modelStreamOffEnable": "Kein Streaming: derzeit Streaming, klicken für Nicht-Streaming",
+        "modelStreamOffDisable": "Kein Streaming (aktiv): klicken für Streaming",
+        "modelStreamOffInherited": "Kein Streaming (vom Anbieter geerbt): klicken für Streaming",
+        "modelStreamOffOverrideStream": "Streaming (überschreibt Anbieter): klicken um Anbieter zu folgen"
       },
       "gemini": {
         "model": "Modell",

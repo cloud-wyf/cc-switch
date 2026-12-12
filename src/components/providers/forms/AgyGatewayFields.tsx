@@ -1,6 +1,13 @@
 import { useCallback, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { ArrowUp, ChevronDown, ChevronRight, Plus, Trash2 } from "lucide-react";
+import {
+  ArrowUp,
+  ChevronDown,
+  ChevronRight,
+  Package,
+  Plus,
+  Trash2,
+} from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
   Collapsible,
@@ -83,6 +90,11 @@ export interface AgyModelRow {
    */
   supportsImages?: boolean;
   /**
+   * `streamOff`：模型级非流覆盖（仅路由/聚合模式生效）。
+   * `undefined` 跟随供应商，`true` 强制非流，`false` 强制流式。
+   */
+  streamOff?: boolean;
+  /**
    * 这个模型选项里表单不管的键，原样写回。`supportsThinking` 也在这里：
    * agy 1.5.20 打开它只是默认发 low、运行中（/effort、桌面版）调不了，
    * 表单不提供开关，手写的值照旧保留；要固定强度用路由模式的 `effortVariants`。
@@ -106,12 +118,23 @@ function modelRow(
  */
 export interface AgyGatewayDraft {
   wireProtocol: AgyWireProtocol;
+  /** 供应商级默认非流式请求上游（仅路由/聚合模式生效） */
+  streamOff: boolean;
   /** 模型 ID，第一行是默认模型 */
   models: AgyModelRow[];
   /** `customHeaders`；genai 协议下后端自动补 `x-goog-api-key`，不在这里显示 */
   headers: Record<string, string>;
   caCertPath: string;
   rest: Record<string, unknown>;
+}
+
+/** 切换模型行非流状态：在当前生效状态的相反值与「跟随供应商」之间切换。 */
+export function toggleAgyModelStreamOff(
+  providerStreamOff: boolean,
+  current?: boolean,
+): boolean | undefined {
+  const next = !(current ?? providerStreamOff);
+  return next === providerStreamOff ? undefined : next;
 }
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
@@ -126,6 +149,7 @@ function rowFields(options: unknown): Omit<AgyModelRow, "rowId" | "id"> {
     effortVariants,
     defaultEffort,
     supportsImages,
+    streamOff,
     ...extra
   } = options;
   const limit = (value: unknown) =>
@@ -139,6 +163,7 @@ function rowFields(options: unknown): Omit<AgyModelRow, "rowId" | "id"> {
       : undefined,
     defaultEffort: isEffortLevel(defaultEffort) ? defaultEffort : undefined,
     supportsImages: supportsImages === true ? true : undefined,
+    streamOff: typeof streamOff === "boolean" ? streamOff : undefined,
     extra: Object.keys(extra).length > 0 ? extra : undefined,
   };
 }
@@ -148,6 +173,7 @@ export function agyGatewayFromSettings(settings: unknown): AgyGatewayDraft {
   const gateway = isRecord(raw) ? raw : {};
   const {
     wireProtocol,
+    streamOff,
     models,
     defaultModel,
     modelOptions,
@@ -172,6 +198,7 @@ export function agyGatewayFromSettings(settings: unknown): AgyGatewayDraft {
   }
   return {
     wireProtocol: wireProtocol === "openai" ? "openai" : "genai",
+    streamOff: streamOff === true,
     models: ids.map((id) => modelRow(id, rowFields(options[id.trim()]))),
     headers,
     caCertPath: typeof caCertPath === "string" ? caCertPath : "",
@@ -263,6 +290,7 @@ function rowOptions(row: AgyModelRow): Record<string, unknown> | undefined {
     options.defaultEffort = row.defaultEffort;
   }
   if (row.supportsImages) options.supportsImages = true;
+  if (typeof row.streamOff === "boolean") options.streamOff = row.streamOff;
   return Object.keys(options).length > 0 ? options : undefined;
 }
 
@@ -272,6 +300,7 @@ export function agyGatewayToSettings(
 ): Record<string, unknown> | undefined {
   const gateway: Record<string, unknown> = { ...draft.rest };
   if (draft.wireProtocol === "openai") gateway.wireProtocol = "openai";
+  if (draft.streamOff) gateway.streamOff = true;
   const ids = agyModelIds(draft);
   if (ids.length > 0) {
     gateway.models = ids;
@@ -465,6 +494,25 @@ export function AgyGatewayFields({
         </Select>
       </div>
 
+      <div className="flex items-center gap-2.5">
+        <Switch
+          id="agy-stream-off"
+          checked={value.streamOff}
+          onCheckedChange={(checked) =>
+            commit({ ...valueRef.current, streamOff: checked })
+          }
+        />
+        <Label
+          htmlFor="agy-stream-off"
+          className="cursor-pointer text-sm font-medium"
+        >
+          {t("provider.form.agy.streamOff")}
+        </Label>
+        <HelpTip title={t("provider.form.agy.streamOff")}>
+          {t("provider.form.agy.streamOffHelp")}
+        </HelpTip>
+      </div>
+
       <div className="space-y-3">
         <div className="flex items-center justify-between gap-3">
           <div className="flex items-center gap-0.5">
@@ -504,6 +552,17 @@ export function AgyGatewayFields({
             {value.models.map((row, index) => {
               const isExpanded = expanded.has(row.rowId);
               const issue = agyModelRowIssue(row);
+              const effectiveStreamOff = row.streamOff ?? value.streamOff;
+              const isModelStreamOverride =
+                typeof row.streamOff === "boolean" &&
+                row.streamOff !== value.streamOff;
+              const streamOffTip = effectiveStreamOff
+                ? isModelStreamOverride
+                  ? t("provider.form.agy.modelStreamOffDisable")
+                  : t("provider.form.agy.modelStreamOffInherited")
+                : isModelStreamOverride
+                  ? t("provider.form.agy.modelStreamOffOverrideStream")
+                  : t("provider.form.agy.modelStreamOffEnable");
               return (
                 <div key={row.rowId} className="space-y-2">
                   <div className="flex items-center gap-1">
@@ -575,6 +634,31 @@ export function AgyGatewayFields({
                         </Button>
                       </HoverTip>
                     )}
+                    <HoverTip content={streamOffTip}>
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="icon"
+                        aria-label={streamOffTip}
+                        aria-pressed={effectiveStreamOff}
+                        className={cn(
+                          effectiveStreamOff &&
+                            (isModelStreamOverride
+                              ? "bg-primary/15 text-primary hover:bg-primary/20 hover:text-primary"
+                              : "bg-primary/10 text-primary/80 hover:bg-primary/15 hover:text-primary"),
+                        )}
+                        onClick={() =>
+                          updateRow(row.rowId, {
+                            streamOff: toggleAgyModelStreamOff(
+                              valueRef.current.streamOff,
+                              row.streamOff,
+                            ),
+                          })
+                        }
+                      >
+                        <Package className="h-4 w-4" />
+                      </Button>
+                    </HoverTip>
                     <HoverTip content={t("common.delete")}>
                       <Button
                         type="button"

@@ -2894,7 +2894,9 @@ pub async fn handle_agy(
     let is_stream = body
         .get("stream")
         .and_then(|v| v.as_bool())
-        .unwrap_or(false);
+        .unwrap_or(false)
+        || endpoint.contains("streamGenerateContent")
+        || endpoint.contains("alt=sse");
 
     let forwarder = ctx.create_forwarder(&state);
     let mut result = match forwarder

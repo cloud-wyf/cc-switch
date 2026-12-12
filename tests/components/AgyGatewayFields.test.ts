@@ -5,6 +5,7 @@ import {
   agyGatewayToSettings,
   agyModelIds,
   agyModelRowIssue,
+  toggleAgyModelStreamOff,
   type AgyModelRow,
 } from "@/components/providers/forms/AgyGatewayFields";
 import { fillAgyModel } from "@/components/providers/forms/modelMetadataFill";
@@ -32,6 +33,7 @@ describe("Antigravity gateway draft", () => {
     });
     expect({ ...draft, models: agyModelIds(draft) }).toEqual({
       wireProtocol: "openai",
+      streamOff: false,
       models: ["b", "a"],
       headers: { "x-team": "1" },
       caCertPath: "/ca.pem",
@@ -43,6 +45,7 @@ describe("Antigravity gateway draft", () => {
     expect(
       agyGatewayToSettings({
         wireProtocol: "openai",
+        streamOff: false,
         models: [" b", "a ", "b", "", " "].map((id, index) => ({
           rowId: `r${index}`,
           id,
@@ -59,6 +62,41 @@ describe("Antigravity gateway draft", () => {
       customHeaders: { "X-Team": "1" },
       caCertPath: "/ca.pem",
     });
+  });
+
+  it("round-trips provider and per-model streamOff settings and toggles overrides", () => {
+    const draft = agyGatewayFromSettings({
+      gateway: {
+        streamOff: true,
+        models: ["a", "b", "c"],
+        modelOptions: {
+          a: { streamOff: false },
+          b: { streamOff: true },
+        },
+      },
+    });
+    expect(draft.streamOff).toBe(true);
+    expect(draft.models.map((item) => item.streamOff)).toEqual([
+      false,
+      true,
+      undefined,
+    ]);
+    expect(agyGatewayToSettings(draft)).toEqual({
+      streamOff: true,
+      models: ["a", "b", "c"],
+      defaultModel: "a",
+      modelOptions: {
+        a: { streamOff: false },
+        b: { streamOff: true },
+      },
+    });
+
+    // 供应商默认关闭：点一下开启非流，再点恢复跟随（undefined）
+    expect(toggleAgyModelStreamOff(false, undefined)).toBe(true);
+    expect(toggleAgyModelStreamOff(false, true)).toBeUndefined();
+    // 供应商默认开启：点一下覆盖为流式，再点恢复跟随（undefined）
+    expect(toggleAgyModelStreamOff(true, undefined)).toBe(false);
+    expect(toggleAgyModelStreamOff(true, false)).toBeUndefined();
   });
 
   it("round-trips per-model options and keeps their unknown keys", () => {

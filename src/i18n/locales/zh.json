@@ -316,7 +316,13 @@
         "modelIssue": "模型 {{model}}：{{reason}}",
         "caCertPath": "CA 证书（可选）",
         "caCertPathHelp": "这个地址用自签名或企业内部证书时，填 PEM 文件的路径。",
-        "caCertDirectOnly": "填了之后这张卡只能直连，不能当路由，也不能进聚合。"
+        "caCertDirectOnly": "填了之后这张卡只能直连，不能当路由，也不能进聚合。",
+        "streamOff": "非流式请求上游",
+        "streamOffHelp": "向该供应商请求整包回复（Gemini 走 :generateContent，OpenAI 兼容设 stream: false），拿到响应后再合成 SSE 流返回给 agy，用于流式会卡住或返回空流的中转。仅在路由和聚合模式下生效，直连不生效；单个模型可在下方行右侧按钮单独覆盖。",
+        "modelStreamOffEnable": "非流式：当前流式，点击设为非流",
+        "modelStreamOffDisable": "非流式（已开启）：点击改回流式",
+        "modelStreamOffInherited": "非流式（跟随供应商）：点击改为流式",
+        "modelStreamOffOverrideStream": "流式（覆盖供应商）：点击恢复跟随非流"
       },
       "gemini": {
         "model": "模型",

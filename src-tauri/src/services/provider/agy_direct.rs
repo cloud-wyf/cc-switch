@@ -501,6 +501,10 @@ fn validate_gateway_options(options: Option<&Value>, has_endpoint: bool) -> Resu
         Some(WIRE_OPENAI) => return Err(invalid("the OpenAI protocol needs an endpoint URL")),
         Some(_) => return Err(invalid("wireProtocol must be genai or openai")),
     }
+    match options.get("streamOff") {
+        None | Some(Value::Null) | Some(Value::Bool(_)) => {}
+        Some(_) => return Err(invalid("streamOff must be a boolean")),
+    }
     match options.get("models") {
         None | Some(Value::Null) => {}
         Some(Value::Array(models)) => {
@@ -618,6 +622,16 @@ fn validate_model_options(value: Option<&Value>) -> Result<(), AppError> {
                     model,
                     "图片输入开关格式不对",
                     "supportsImages must be a boolean",
+                ))
+            }
+        }
+        match options.get("streamOff") {
+            None | Some(Value::Null) | Some(Value::Bool(_)) => {}
+            Some(_) => {
+                return Err(invalid(
+                    model,
+                    "非流式开关格式不对",
+                    "streamOff must be a boolean",
                 ))
             }
         }

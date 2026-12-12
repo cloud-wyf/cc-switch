@@ -1934,26 +1934,36 @@ impl RequestForwarder {
                 .as_ref()
                 .and_then(|meta| meta.impersonate_claude_code)
                 == Some(true);
-        let (effective_endpoint, passthrough_query) =
-            if let Some(copilot_endpoint) = copilot_endpoint_override.as_deref() {
-                rewrite_codex_endpoint_for_copilot(endpoint, copilot_endpoint)
-            } else if codex_responses_to_chat {
-                rewrite_codex_responses_endpoint_to_chat(endpoint)
-            } else if codex_responses_to_anthropic {
-                rewrite_codex_responses_endpoint_to_anthropic(endpoint)
-            } else if needs_transform && adapter.name() == "Claude" {
-                let api_format = resolved_claude_api_format
-                    .as_deref()
-                    .unwrap_or_else(|| super::providers::get_claude_api_format(provider));
-                rewrite_claude_transform_endpoint(endpoint, api_format, is_copilot, &mapped_body)
-            } else {
-                (
-                    endpoint.to_string(),
-                    split_endpoint_and_query(endpoint)
-                        .1
-                        .map(ToString::to_string),
-                )
-            };
+        let agy_stream_off = if matches!(app_type, AppType::Agy) {
+            super::providers::agy::rewrite_stream_off_request(provider, endpoint, &mut mapped_body)
+        } else {
+            None
+        };
+        let agy_stream_off_protocol = agy_stream_off.as_ref().map(|(protocol, _)| *protocol);
+        let (effective_endpoint, passthrough_query) = if let Some((_, rewritten)) = agy_stream_off {
+            let query = split_endpoint_and_query(&rewritten)
+                .1
+                .map(ToString::to_string);
+            (rewritten, query)
+        } else if let Some(copilot_endpoint) = copilot_endpoint_override.as_deref() {
+            rewrite_codex_endpoint_for_copilot(endpoint, copilot_endpoint)
+        } else if codex_responses_to_chat {
+            rewrite_codex_responses_endpoint_to_chat(endpoint)
+        } else if codex_responses_to_anthropic {
+            rewrite_codex_responses_endpoint_to_anthropic(endpoint)
+        } else if needs_transform && adapter.name() == "Claude" {
+            let api_format = resolved_claude_api_format
+                .as_deref()
+                .unwrap_or_else(|| super::providers::get_claude_api_format(provider));
+            rewrite_claude_transform_endpoint(endpoint, api_format, is_copilot, &mapped_body)
+        } else {
+            (
+                endpoint.to_string(),
+                split_endpoint_and_query(endpoint)
+                    .1
+                    .map(ToString::to_string),
+            )
+        };
 
         let codex_chat_base_is_full_endpoint =
             codex_responses_to_chat && base_url_is_full_endpoint(&base_url, "/chat/completions");
@@ -2374,12 +2384,13 @@ impl RequestForwarder {
             &filtered_body,
             self.session_client_provided,
         );
-        let request_is_streaming =
-            is_streaming_request(&effective_endpoint, &filtered_body, headers);
+        let request_is_streaming = agy_stream_off_protocol.is_none()
+            && is_streaming_request(&effective_endpoint, &filtered_body, headers);
         let force_identity_encoding = needs_transform
             || codex_responses_to_chat
             || codex_responses_to_anthropic
-            || request_is_streaming;
+            || request_is_streaming
+            || agy_stream_off_protocol.is_some();
 
         // Codex OAuth 需要注入的 ChatGPT-Account-Id（在动态 token 获取期间填充）
         let mut codex_oauth_account_id: Option<String> = None;
@@ -2569,6 +2580,17 @@ impl RequestForwarder {
         );
 
         if matches!(app_type, AppType::Agy) {
+            if agy_stream_off_protocol.is_some()
+                && ordered_headers
+                    .get(http::header::ACCEPT)
+                    .and_then(|v| v.to_str().ok())
+                    .is_some_and(|v| v.contains("text/event-stream"))
+            {
+                ordered_headers.insert(
+                    http::header::ACCEPT,
+                    http::HeaderValue::from_static("application/json"),
+                );
+            }
             apply_agy_row_headers(
                 &mut ordered_headers,
                 crate::proxy::providers::agy::upstream_headers(provider),
@@ -2738,6 +2760,14 @@ impl RequestForwarder {
                     auto_deadline,
                 )
                 .await?;
+            if let Some(protocol) = agy_stream_off_protocol {
+                response = super::providers::agy::wrap_whole_response_as_sse(
+                    protocol,
+                    response,
+                    self.non_streaming_timeout,
+                )
+                .await?;
+            }
             if let Some(route) = auto_route {
                 if route.compaction {
                     let sessions = self.copilot_auto_sessions.clone();

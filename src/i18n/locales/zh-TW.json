@@ -316,7 +316,13 @@
         "modelIssue": "模型 {{model}}：{{reason}}",
         "caCertPath": "CA 憑證（選填）",
         "caCertPathHelp": "這個位址使用自簽或企業內部憑證時，填 PEM 檔案的路徑。",
-        "caCertDirectOnly": "填了之後這張卡只能直連，不能當路由，也不能進聚合。"
+        "caCertDirectOnly": "填了之後這張卡只能直連，不能當路由，也不能進聚合。",
+        "streamOff": "非串流請求上游",
+        "streamOffHelp": "向該供應商請求整包回覆（Gemini 走 :generateContent，OpenAI 相容設 stream: false），收到回應後再合成 SSE 串流回傳給 agy，適用於串流會卡住或回傳空串流的中轉。僅在路由和聚合模式下生效，直連不生效；單一模型可在下方列右側按鈕單獨覆寫。",
+        "modelStreamOffEnable": "非串流：目前為串流，點擊改為非串流",
+        "modelStreamOffDisable": "非串流（已開啟）：點擊改回串流",
+        "modelStreamOffInherited": "非串流（跟隨供應商）：點擊改為串流",
+        "modelStreamOffOverrideStream": "串流（覆寫供應商）：點擊恢復跟隨非串流"
       },
       "gemini": {
         "model": "模型",

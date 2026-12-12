@@ -314,7 +314,13 @@
         "modelIssue": "모델 {{model}}: {{reason}}",
         "caCertPath": "CA 인증서(선택)",
         "caCertPathHelp": "엔드포인트가 자체 서명 인증서나 사내 인증서를 사용하면 PEM 파일 경로를 입력하세요.",
-        "caCertDirectOnly": "설정하면 이 카드는 직접 연결만 가능하며 라우트로 쓰거나 통합에 넣을 수 없습니다."
+        "caCertDirectOnly": "설정하면 이 카드는 직접 연결만 가능하며 라우트로 쓰거나 통합에 넣을 수 없습니다.",
+        "streamOff": "업스트림에 비스트리밍 요청",
+        "streamOffHelp": "이 공급자에 전체 응답(Gemini는 :generateContent, OpenAI 호환은 stream: false)을 요청한 뒤 SSE 스트림으로 변환해 agy에 반환합니다. 스트림이 멈추거나 비어 돌아오는 중계에 유용합니다. 라우팅 및 통합 모드에서만 적용되며 각 모델 행 오른쪽 버튼으로 개별 덮어쓰기할 수 있습니다.",
+        "modelStreamOffEnable": "비스트리밍: 현재 스트리밍, 클릭하여 비스트리밍으로 전환",
+        "modelStreamOffDisable": "비스트리밍(활성화됨): 클릭하여 스트리밍으로 되돌리기",
+        "modelStreamOffInherited": "비스트리밍(공급자 설정 따름): 클릭하여 스트리밍으로 덮어쓰기",
+        "modelStreamOffOverrideStream": "스트리밍(공급자 설정 덮어씀): 클릭하여 공급자 설정 따르기"
       },
       "gemini": {
         "model": "모델",

@@ -316,7 +316,13 @@
         "modelIssue": "モデル {{model}}：{{reason}}",
         "caCertPath": "CA 証明書（任意）",
         "caCertPathHelp": "エンドポイントが自己署名証明書や社内証明書を使う場合は、PEM ファイルのパスを入力します。",
-        "caCertDirectOnly": "設定すると、このカードは直接接続のみになり、ルートにも集約にも使えません。"
+        "caCertDirectOnly": "設定すると、このカードは直接接続のみになり、ルートにも集約にも使えません。",
+        "streamOff": "上流に非ストリーミングで要求",
+        "streamOffHelp": "このプロバイダーには一括応答（Gemini は :generateContent、OpenAI 互換は stream: false）を要求し、取得後に SSE ストリームへ変換して agy に返します。ストリームが停止または空になる中継向けです。ルーティング・集約モードでのみ有効で、下の各モデル行のボタンで個別に上書きできます。",
+        "modelStreamOffEnable": "非ストリーミング：現在ストリーミング、クリックで非ストリーミングに変更",
+        "modelStreamOffDisable": "非ストリーミング（有効）：クリックでストリーミングに戻す",
+        "modelStreamOffInherited": "非ストリーミング（プロバイダー設定を継承）：クリックでストリーミングに変更",
+        "modelStreamOffOverrideStream": "ストリーミング（プロバイダー設定を上書き）：クリックで継承に戻す"
       },
       "gemini": {
         "model": "モデル",

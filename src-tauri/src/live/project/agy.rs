@@ -381,6 +381,31 @@ pub fn row_wire_protocol(settings: &Value) -> &'static str {
     wire_protocol(settings.get("gateway").and_then(Value::as_object))
 }
 
+/// 路由模式下是否对该模型改用非流式请求上游：模型级 `gateway.modelOptions[model].streamOff`
+/// 优先于供应商级 `gateway.streamOff`；均未设置时默认为 false（照常流式）。
+pub fn row_stream_off(settings: &Value, model: Option<&str>) -> bool {
+    let Some(options) = settings.get("gateway").and_then(Value::as_object) else {
+        return false;
+    };
+    if let (Some(model), Some(per_model)) = (
+        model.map(str::trim).filter(|id| !id.is_empty()),
+        options.get("modelOptions").and_then(Value::as_object),
+    ) {
+        let model_override = per_model
+            .get(model)
+            .or_else(|| split_effort_marker(model).and_then(|(base, _)| per_model.get(base)))
+            .and_then(|entry| entry.get("streamOff"))
+            .and_then(Value::as_bool);
+        if let Some(flag) = model_override {
+            return flag;
+        }
+    }
+    options
+        .get("streamOff")
+        .and_then(Value::as_bool)
+        .unwrap_or(false)
+}
+
 /// 行里用户配的请求头（去掉空名、空值）。路由模式下由代理加到上游请求上；不含直连时自动补的
 /// `x-goog-api-key`（代理的适配器自己发）。
 pub fn row_custom_headers(settings: &Value) -> Vec<(String, String)> {
@@ -638,6 +663,39 @@ mod tests {
         assert_eq!(gateway_url("https://a.test/v1beta"), "https://a.test");
         assert_eq!(gateway_url("https://a.test/api/v1"), "https://a.test/api");
         assert_eq!(gateway_url("https://a.test/v1/v1"), "https://a.test/v1");
+    }
+
+    #[test]
+    fn stream_off_prefers_model_override_over_provider_default_and_stays_out_of_live_projection() {
+        let settings = relay(json!({
+            "streamOff": true,
+            "models": ["gemini-a", "gemini-b", "gemini-c"],
+            "modelOptions": {
+                "gemini-a": {"streamOff": false},
+                "gemini-b": {"streamOff": true},
+            },
+        }));
+        assert!(!row_stream_off(&settings, Some("gemini-a")));
+        assert!(!row_stream_off(&settings, Some("gemini-a@high")));
+        assert!(row_stream_off(&settings, Some("gemini-b")));
+        assert!(row_stream_off(&settings, Some("gemini-c")));
+        assert!(row_stream_off(&settings, None));
+
+        let provider_off = relay(json!({
+            "models": ["gemini-a", "gemini-b"],
+            "modelOptions": {"gemini-a": {"streamOff": true}},
+        }));
+        assert!(row_stream_off(&provider_off, Some("gemini-a")));
+        assert!(row_stream_off(&provider_off, Some("gemini-a@medium")));
+        assert!(!row_stream_off(&provider_off, Some("gemini-b")));
+        assert!(!row_stream_off(&provider_off, None));
+
+        // 直连投影不把 streamOff 写进 agy 的 config.json
+        let projection = AgyProjection::of(&settings, false);
+        assert!(projection.top["gateway"].get("streamOff").is_none());
+        for entry in projection.top["models"]["list"].as_array().unwrap() {
+            assert!(entry.get("streamOff").is_none());
+        }
     }
 
     #[test]
