@@ -314,7 +314,7 @@ describe("App integration with MSW", () => {
 
     expect(toastErrorMock).not.toHaveBeenCalled();
     expect(toastSuccessMock).toHaveBeenCalled();
-  }, 10_000);
+  });
 
   it("opens the shared add-provider dialog from Qoder's standard header", async () => {
     const { default: App } = await import("@/App");
@@ -341,7 +341,7 @@ describe("App integration with MSW", () => {
     expect(
       await screen.findByTestId("add-provider-dialog"),
     ).toBeInTheDocument();
-  }, 15_000);
+  });
 
   it("refreshes the route pointer when the proxy fails over to another provider", async () => {
     let routeProviderId = "claude-1";
@@ -544,7 +544,7 @@ describe("App integration with MSW", () => {
     expect(mainScrollContainer.scrollLeft).toBe(0);
     expect(providerScrollContainer()!.scrollTop).toBe(0);
     expect(providerScrollContainer()!.scrollLeft).toBe(0);
-  }, 10_000);
+  });
 
   it("closes provider panels when navigating away from the app page", async () => {
     const { default: App } = await import("@/App");
@@ -592,7 +592,7 @@ describe("App integration with MSW", () => {
     fireEvent.keyDown(window, { key: ",", metaKey: true });
     expect(await screen.findByTestId("settings-page")).toBeInTheDocument();
     expect(screen.queryByTestId("add-provider-dialog")).not.toBeInTheDocument();
-  }, 10_000);
+  });
 
   it("opens proxy logs from the sidebar and restores the global page on restart", async () => {
     const { default: App } = await import("@/App");
@@ -622,7 +622,7 @@ describe("App integration with MSW", () => {
     renderApp(App);
     expect(await screen.findByTestId("proxy-event-list")).toBeInTheDocument();
     expect(sidebarApp("nav.proxyLogs")).toHaveAttribute("aria-current", "page");
-  }, 10_000);
+  });
 
   it("asks before leaving an editor page with unsaved changes", async () => {
     const { default: App } = await import("@/App");
@@ -671,7 +671,7 @@ describe("App integration with MSW", () => {
     expect(
       screen.queryByTestId("edit-provider-dialog"),
     ).not.toBeInTheDocument();
-  }, 10_000);
+  });
 
   it("keeps the unsaved guard when re-clicking the current page", async () => {
     const { default: App } = await import("@/App");
@@ -699,7 +699,7 @@ describe("App integration with MSW", () => {
     );
     fireEvent.click(screen.getByText("cancel-delete"));
     expect(await screen.findByTestId("mcp-editor")).toBeInTheDocument();
-  }, 10_000);
+  });
 
   it("shows toast when auto sync fails in background", async () => {
     const { default: App } = await import("@/App");

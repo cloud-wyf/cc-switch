@@ -29,6 +29,7 @@ const NODE_UNISOLATED_INCLUDE = [
   "src/config/ppioProviderPresets.test.ts",
   "src/config/workbuddyProviderPresets.test.ts",
   // src/lib & src/utils
+  "src/lib/proxyScript.test.ts",
   "src/lib/utils/base64.test.ts",
   "src/lib/version.test.ts",
   "src/utils/codexConfigUtils.test.ts",
@@ -37,6 +38,7 @@ const NODE_UNISOLATED_INCLUDE = [
   "src/utils/providerCapabilities.test.ts",
   "src/utils/providerIcon.test.ts",
   // tests/components (pure helper/logic tests)
+  "tests/components/AgyGatewayFields.test.ts",
   "tests/components/CodexFormFields.copilotCapabilities.test.ts",
   "tests/components/ModelsDevPickerDialog.test.ts",
   "tests/components/OmoFormFields.mergeCustomModelsIntoStore.test.ts",
@@ -44,6 +46,7 @@ const NODE_UNISOLATED_INCLUDE = [
   "tests/components/ProviderForm.codexCatalog.test.ts",
   "tests/components/SelectContentScroll.test.ts",
   "tests/components/SelectItemIndicator.test.ts",
+  "tests/components/UsageHeatmap.monthLabels.test.ts",
   "tests/components/UsageTrendChart.test.ts",
   "tests/components/codexReasoningLevelsLabel.test.ts",
   "tests/components/mcpDraft.test.ts",
@@ -55,6 +58,7 @@ const NODE_UNISOLATED_INCLUDE = [
   "tests/components/requestLogColumns.test.ts",
   "tests/components/usageFormat.test.ts",
   "tests/components/usageProviderLabel.test.ts",
+  "tests/components/useAgyLiveConfig.test.ts",
   "tests/components/workbuddyQuota.test.ts",
   // tests/components/sessions/reader
   "tests/components/sessions/reader/agentStyles.test.ts",
@@ -95,6 +99,7 @@ const NODE_UNISOLATED_INCLUDE = [
   "tests/config/presetModelMetadata.test.ts",
   "tests/config/presetPreferenceKeys.test.ts",
   "tests/config/qianfanTokenPlanPresets.test.ts",
+  "tests/config/qoderProviderPresets.test.ts",
   "tests/config/readmeParity.test.ts",
   "tests/config/subrouterProviderPresets.test.ts",
   "tests/config/teamorouterClaudePresets.test.ts",
@@ -105,6 +110,7 @@ const NODE_UNISOLATED_INCLUDE = [
   "tests/config/tokenplusMinimalModels.test.ts",
   "tests/config/tools.test.ts",
   "tests/config/whatsNewEntries.test.ts",
+  "tests/config/windowsBuildWorkflow.test.ts",
   "tests/config/xaiOauthProviderPresets.test.ts",
   // tests/icons
   "tests/icons/themeAdapt.test.ts",
@@ -116,12 +122,19 @@ const NODE_UNISOLATED_INCLUDE = [
   "tests/lib/modelMetadata.test.ts",
   "tests/lib/piPromptSlug.test.ts",
   "tests/lib/piPromptTemplate.test.ts",
+  "tests/lib/proxyEvents.test.ts",
   "tests/lib/registeredCommands.test.ts",
   "tests/lib/requestOverrides.test.ts",
   "tests/lib/sequentialBulkAction.test.ts",
   "tests/lib/skillErrorReason.test.ts",
   "tests/lib/userAgent.test.ts",
   "tests/lib/whatsNew.test.ts",
+  // tests/scripts
+  "tests/scripts/ci-local.test.mjs",
+  "tests/scripts/codex-title-deepseek-middleware.test.mjs",
+  "tests/scripts/generate-updater-manifest.test.mjs",
+  "tests/scripts/proxy2-middleware.test.mjs",
+  "tests/scripts/validate-release.test.mjs",
   // tests/tray-panel & tests/types
   "tests/tray-panel/menuAim.test.ts",
   "tests/types/sessionFixtures.test.ts",
@@ -149,10 +162,12 @@ const NODE_UNISOLATED_INCLUDE = [
 const NODE_ISOLATED_INCLUDE = [
   "src/lib/api/model-fetch.test.ts",
   "tests/components/sessionUtils.test.ts",
+  "tests/config/qoder.test.ts",
   "tests/lib/modelsDevAutoSync.test.ts",
   "tests/lib/sessionsApi.test.ts",
   "tests/lib/toast.test.ts",
   "tests/lib/usageRange.test.ts",
+  "tests/scripts/release.test.mjs",
   "tests/utils/codexHistorySplitHint.test.ts",
   "tests/utils/deepClone.test.ts",
 ];
@@ -169,6 +184,8 @@ export default defineWorkspace([
       setupFiles: [],
       globals: true,
       isolate: false,
+      testTimeout: 20_000,
+      hookTimeout: 20_000,
     },
   },
   {
@@ -182,6 +199,8 @@ export default defineWorkspace([
       setupFiles: [],
       globals: true,
       isolate: true,
+      testTimeout: 20_000,
+      hookTimeout: 20_000,
     },
   },
   {

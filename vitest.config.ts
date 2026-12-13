@@ -12,8 +12,11 @@ export default defineConfig({
     },
   },
   test: {
-    maxWorkers: Math.min(4, availableParallelism()),
+    // CI 留出 1 核给系统与主进程调度，避免 Windows 4 核 runner 满载抢占引发事件循环超时
+    maxWorkers: Math.min(process.env.CI ? 3 : 4, availableParallelism()),
     minWorkers: 1,
+    testTimeout: 20_000,
+    hookTimeout: 20_000,
     include: ["{src,tests}/**/*.{test,spec}.{ts,tsx,js,jsx,mjs}"],
     environment: "jsdom",
     setupFiles: ["./tests/setupGlobals.ts", "./tests/setupTests.ts"],

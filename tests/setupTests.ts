@@ -1,11 +1,14 @@
 import "@testing-library/jest-dom";
 import { afterAll, afterEach, beforeAll, vi } from "vitest";
-import { cleanup } from "@testing-library/react";
+import { cleanup, configure } from "@testing-library/react";
 import i18n from "i18next";
 import { initReactI18next } from "react-i18next";
 import { server } from "./msw/server";
 import { resetProviderState } from "./msw/state";
 import "./msw/tauriMocks";
+
+// Windows CI 并发下单次渲染与 MSW 往返可能超过默认 1000ms，统一放宽到 5000ms（仍远小于单测超时）
+configure({ asyncUtilTimeout: 5000 });
 
 // A request without a handler fails the test that made it, instead of only
 // logging while the component quietly takes its error path.
