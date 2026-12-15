@@ -169,7 +169,7 @@ Windows 符号链接测试需要相应权限。若在创建测试链接时返回
 
 每次同步在本指南末尾记录：同步前提交、目标 Tag/SHA、纳入的关键修复、按自用要求未引入的上游内容、版本与验证结果。
 
-完成源码同步后，同时更新 `src-tauri/upstream-version.json` 的 `version` 与固定上游 `commit`。它记录已同步的上游基线，独立于自用发布版本号；只检查或获取上游时不得更新。当前基线为已合入的 `v4.0.48` / `73ce411e2c987dca21628678e731b947eb91b4b3`。
+完成源码同步后，同时更新 `src-tauri/upstream-version.json` 的 `version` 与固定上游 `commit`。它记录已同步的上游基线，独立于自用发布版本号；只检查或获取上游时不得更新。当前基线为已合入的 `v4.0.54` / `89ba960397b01acb848b6727bc355e8a015c27a0`。
 
 应用每次检查自身更新时也检查上游稳定版发布，两边互不影响。设置 → 关于列出高于该基线的所有稳定版完整发布说明，并提醒评估拉取源码；不会自动合并源码或安装上游程序。
 
@@ -332,3 +332,13 @@ Windows 符号链接测试需要相应权限。若在创建测试链接时返回
 - Windows x64 后端：最终库全量 5400 项通过、15 项按既有规则忽略，唯一失败为并发路由保存用例在 `live-state.json` 原子替换遇到 Windows 文件占用错误 1175；保持代码和断言不变单独复跑通过。集成全量 239 项通过、1 项按既有 Windows 符号链接规则忽略。合计 5640 项获得通过结果、16 项忽略，不将带 1175 失败的全量命令记录为零失败退出。证据为 `backend-verified.log` 与 `mode-retry.log`。先前设置断言拼接、Windows 模拟代理的系统绕过列表和损坏 Codex 行切走兼容问题均已修正，相关全量用例通过；初期日志仍保留。原始失败、最终结果、冲突原文和决定保存在已忽略的 `release/validation/upstream-v4.0.48-20261205/`。
 - 首次 fetch 未带 `--no-tags`，额外导入了上游 v4.0.19–v4.0.48 等 Tag，没有覆盖原有自用 Tag，也没有改写或删除这些引用。暂存空白检查保留上游 AGY 插件 fixture 原有末尾空行。
 - 合并保持待提交：`HEAD` 仍为同步前自用提交，`MERGE_HEAD` 指向固定上游提交；未切分支、提交、推送、发布或安装，不操作日常配置数据库。
+
+### 2026-12-15：同步 v4.0.54 稳定版并发布 v4.0.55-1
+
+- 同步前自用提交：`5ddbd03141`；上游最新稳定 Release：`v4.0.54`，固定提交：`89ba960397b01acb848b6727bc355e8a015c27a0`；共同基线：`73ce411e2c987dca21628678e731b947eb91b4b3`（`v4.0.48`）。共纳入 173 个上游提交，26 个合并冲突逐项解决；按约定不纳入稳定版之后未发布的 `upstream/main` 提交。
+- 四处应用版本统一为自用预发布修订号 `4.0.55-1`，`src-tauri/upstream-version.json` 同步更新为 `4.0.54` / `89ba960397b01acb848b6727bc355e8a015c27a0`；前后端依赖清单无变更，`Cargo.lock` 保留自用依赖并仅调整应用包版本。
+- 纳入上游 v4.0.49–v4.0.54 更新：全部 19 个应用自定义配置目录、授权中心官方账号独立供应商卡片、上游流式开关（`upstreamStreamMode`）、本机未纳管 MCP 提示与导入、额度条时间进度线、WorkBuddy AI 国际版切换、Antigravity Gemini 4 思考等级与 `/effort`、额度查询缓存提速、Codex 模型级工具模式与自定义 `model_provider` 保留、Grok Build 转换上游与官方配置编辑、Claude Desktop 高级请求覆盖、用量表格表头排序、DeepSeek Responses 明文思考保留、GPT-6.3 Astra 缓存与计价、会话页默认全部应用及空闲内存回收等。
+- 保留自用更新源 `cloud-wyf/cc-switch`、签名公钥、应用标识、Windows x64 CI 与发布流程、个人 README（同步 `README_UPSTREAM.md`）、未恢复 `.github/workflows/labeler.yml` 与产品推广入口；保留供应商代理脚本（适配 `update_provider` 的 `AppHandle<R>` 泛型）、详细请求日志、共享路由生命周期、数据库 v19–v33 迁移历史及开机自启回滚保护。
+- Antigravity 自用供应商/模型级非流式请求（`streamOff`）与上游 `upstreamStreamMode` 正交共存；修复 `codex_direct` 切换清理 `outgoing_managed` 误删 `model_providers.*` 叶子键导致与上游保留用户路由表逻辑冲突的问题；为 `copilot_config` 启动测试补齐 `#[serial]` 与 `TestHome` 隔离，为 `proxy::server::tests` 客户端加 `.no_proxy()` 消除并发 `HTTP_PROXY` 串扰。
+- 最终全量本地门禁 `pnpm ci:local` 全部 8 项零失败通过：版本校验、`pnpm typecheck`、全量 `pnpm format:check`、前端 410 个测试文件共 4,833 项测试、renderer 生产构建、`cargo fmt --check`、Windows x64 `cargo clippy --locked --jobs 1 -- -D warnings`、Windows x64 后端库测试 5,695 项通过（16 项按既有规则忽略）与集成测试 250 项通过（1 项按既有 Windows 符号链接规则忽略），合计 5,945 项后端测试通过。验证日志位于 `release/v4.0.55-1/validation/ci-local-final.log`。
+

@@ -1,0 +1,19 @@
+{
+  "version": "4.0.55-1",
+  "items": [
+    {
+      "type": "improve",
+      "zh": "同步上游 v4.0.49–v4.0.54 全部更新，保留自用代理脚本与详细日志",
+      "zh-TW": "同步上游 v4.0.49–v4.0.54 全部更新，保留自用代理腳本與詳細日誌",
+      "en": "Synced upstream v4.0.49–v4.0.54 while keeping personal proxy scripts and detailed logs",
+      "ja": "上流 v4.0.49〜v4.0.54 を統合し、独自プロキシスクリプトと詳細ログを維持"
+    },
+    {
+      "type": "improve",
+      "zh": "Antigravity 模型级非流切换与上游供应商流式模式兼容共存",
+      "zh-TW": "Antigravity 模型級非串流切換與上游供應商串流模式相容共存",
+      "en": "Antigravity per-model non-streaming now coexists with upstream provider stream mode",
+      "ja": "Antigravity のモデル別非ストリーミングが上流のストリーム設定と共存"
+    }
+  ]
+}

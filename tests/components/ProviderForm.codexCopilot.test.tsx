@@ -394,7 +394,10 @@ describe("Codex Copilot provider form", () => {
         model.model === "gpt-6-astra"
           ? { ...model, contextWindow: 524288 }
           : model.model === "gpt-5.6-sol"
-            ? { ...model, model: "custom-copilot-model" }
+            ? (() => {
+                const { inputModalities: _dropped, ...rest } = model;
+                return { ...rest, model: "custom-copilot-model" };
+              })()
             : model,
       ),
     );

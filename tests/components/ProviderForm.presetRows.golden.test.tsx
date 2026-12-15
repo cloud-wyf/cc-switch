@@ -19,8 +19,13 @@ import {
  *
  * 替身（均不改变行内容）：
  * - JsonEditor → textarea：CodeMirror 在 jsdom 下不可靠，它只回显 value；
- * - CodexOAuthSection → 空桩：新建官方卡不动登录方式 = 跟随 Codex 当前登录；
+ * - CodexOAuthSection → 空桩；
  * - OAuth hooks → 未登录；通用配置 hooks → 未勾选、片段为空，快照与片段无关。
+ *
+ * 官方预设：
+ * - Claude Official 已统一交由授权中心登录管理并自动生成独立账号卡片，不再通过表单提交写行，
+ *   下方单独验证其授权中心入口衔接；
+ * - OpenAI Official 在授权中心有除设备码外的登录方式前保留表单保存「跟随本机登录」的官方卡入口。
  *
  * 预设取舍：覆盖自用版保留的官方入口、Kimi 上下文设置和国产供应商原生 Responses 目录。
  */
@@ -121,7 +126,6 @@ interface GoldenCase {
 }
 
 const CLAUDE_CASES: GoldenCase[] = [
-  { preset: "Claude Official", fillApiKey: false },
   { preset: "Kimi For Coding", fillApiKey: true },
   { preset: "DeepSeek", fillApiKey: true },
   { preset: "Zhipu GLM", fillApiKey: true },
@@ -150,6 +154,10 @@ function presetNameAt(appId: GoldenAppId, index: number): string | undefined {
 function renderForm(
   appId: GoldenAppId,
   onSubmit: (values: ProviderFormValues) => void,
+  extra?: {
+    onAccountLoginChange?: (accountLogin: boolean) => void;
+    onManageAuthAccounts?: (target: string) => void;
+  },
 ) {
   const queryClient = createTestQueryClient();
   return render(
@@ -159,6 +167,8 @@ function renderForm(
         submitLabel={SUBMIT_LABEL}
         onSubmit={onSubmit}
         onCancel={vi.fn()}
+        onAccountLoginChange={extra?.onAccountLoginChange}
+        onManageAuthAccounts={extra?.onManageAuthAccounts as never}
       />
     </QueryClientProvider>,
   );
@@ -315,4 +325,33 @@ describe("ProviderForm 预设新增行金标", () => {
       },
     );
   });
+
+  it.each<[GoldenAppId, string, string]>([
+    ["claude", "Claude Official", "claude_official"],
+  ])(
+    "%s official preset (%s) hands off to Auth Center (%s)",
+    async (appId, presetName, expectedAuthProvider) => {
+      const onSubmit = vi.fn();
+      const onAccountLoginChange = vi.fn();
+      const onManageAuthAccounts = vi.fn();
+      renderForm(appId, onSubmit, {
+        onAccountLoginChange,
+        onManageAuthAccounts,
+      });
+
+      clickPreset(appId, presetName);
+
+      await waitFor(() =>
+        expect(onAccountLoginChange).toHaveBeenCalledWith(true),
+      );
+      expect(
+        screen.queryByRole("button", { name: SUBMIT_LABEL }),
+      ).not.toBeInTheDocument();
+      fireEvent.click(
+        screen.getByRole("button", { name: "前往授权中心管理账号" }),
+      );
+      expect(onManageAuthAccounts).toHaveBeenCalledWith(expectedAuthProvider);
+      expect(onSubmit).not.toHaveBeenCalled();
+    },
+  );
 });
