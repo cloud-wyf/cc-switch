@@ -71,7 +71,7 @@ describe("upstream release notes", () => {
     const idleBtn = screen.getByRole("button", {
       name: "settings.checkForUpdates",
     });
-    expect(idleBtn).toBeDisabled();
+    expect(idleBtn).toBeEnabled();
     expect(idleBtn.querySelector(".animate-spin")).toBeNull();
 
     state.checkingSource = "upstream";

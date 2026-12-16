@@ -1692,6 +1692,7 @@ pub fn run() {
             commands::check_app_update,
             commands::get_auto_update_status,
             commands::get_upstream_update_status,
+            commands::check_upstream_update,
             commands::download_app_update,
             commands::check_app_update_available,
             commands::check_for_updates,

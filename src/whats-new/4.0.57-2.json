@@ -1,0 +1,19 @@
+{
+  "version": "4.0.57-2",
+  "items": [
+    {
+      "type": "improve",
+      "zh": "拆离本项目与上游更新检查，按版本提前停页不再拉全量历史",
+      "zh-TW": "拆離本專案與上游更新檢查，依版本提前停頁不再拉全量歷史",
+      "en": "Separated app and upstream update checks and stopped fetching full release history",
+      "ja": "本体と上流の更新確認を分離し、過去リリースの全件取得を廃止"
+    },
+    {
+      "type": "fix",
+      "zh": "更新检查接入全局代理与 gzip 解压，修复上游列表解码失败与卡顿",
+      "zh-TW": "更新檢查接入全域代理與 gzip 解壓，修復上游列表解碼失敗與卡頓",
+      "en": "Routed update checks through the global proxy with gzip decoding to fix slowness and decode errors",
+      "ja": "更新確認をグローバルプロキシと gzip 展開に対応させ、遅延と復号エラーを修正"
+    }
+  ]
+}

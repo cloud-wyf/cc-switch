@@ -2,9 +2,9 @@
 
 use std::time::Duration;
 
-use reqwest::header::{HeaderMap, HeaderValue, ACCEPT, AUTHORIZATION};
+use reqwest::header::{HeaderMap, HeaderValue, ACCEPT, ACCEPT_ENCODING, AUTHORIZATION, USER_AGENT};
 use semver::Version;
-use serde::{Deserialize, Serialize};
+use serde::{de::DeserializeOwned, Deserialize, Serialize};
 use tauri::AppHandle;
 use tauri_plugin_updater::{Update, UpdaterExt};
 use url::Url;
@@ -12,14 +12,17 @@ use url::Url;
 pub const REPOSITORY: &str = "cloud-wyf/cc-switch";
 const CHECK_TIMEOUT: Duration = Duration::from_secs(30);
 const MANIFEST_NAME: &str = "latest.json";
+pub(super) const RELEASES_PER_PAGE: usize = 20;
+pub(super) const MAX_RELEASE_PAGES: usize = 10;
+const MAX_DECOMPRESSED_JSON_BYTES: usize = 16 * 1024 * 1024;
 
-#[derive(Deserialize)]
+#[derive(Clone, Deserialize)]
 struct GitHubAsset {
     name: String,
     browser_download_url: String,
 }
 
-#[derive(Deserialize)]
+#[derive(Clone, Deserialize)]
 struct GitHubRelease {
     tag_name: String,
     draft: bool,
@@ -115,6 +118,21 @@ fn public_download_url(release: &GitHubRelease, download_url: &Url) -> Result<Ur
     public_asset_url(release, asset)
 }
 
+fn should_stop_paging(batch: &[GitHubRelease], current: &Version) -> bool {
+    if batch.len() < RELEASES_PER_PAGE {
+        return true;
+    }
+    batch.iter().any(|release| {
+        !release.draft
+            && release
+                .assets
+                .iter()
+                .any(|asset| asset.name == MANIFEST_NAME)
+            && parse_version(&release.tag_name)
+                .is_some_and(|version| !version.cmp_precedence(current).is_gt())
+    })
+}
+
 pub(super) fn github_headers(token: Option<&str>) -> Result<HeaderMap, String> {
     let mut headers = HeaderMap::new();
     if let Some(token) = token.map(str::trim).filter(|value| !value.is_empty()) {
@@ -124,14 +142,36 @@ pub(super) fn github_headers(token: Option<&str>) -> Result<HeaderMap, String> {
         headers.insert(AUTHORIZATION, authorization);
     }
     headers.insert(
+        USER_AGENT,
+        HeaderValue::from_static(concat!("cc-switch/", env!("CARGO_PKG_VERSION"))),
+    );
+    headers.insert(
         ACCEPT,
         HeaderValue::from_static("application/vnd.github+json"),
     );
+    headers.insert(ACCEPT_ENCODING, HeaderValue::from_static("gzip"));
     headers.insert(
         "X-GitHub-Api-Version",
         HeaderValue::from_static("2022-11-28"),
     );
     Ok(headers)
+}
+
+pub(super) fn decode_github_json<T: DeserializeOwned>(
+    headers: &HeaderMap,
+    body: &[u8],
+) -> Result<T, String> {
+    let decoded = match crate::proxy::content_encoding::get_content_encoding(headers) {
+        Some(encoding) => crate::proxy::content_encoding::decompress_body_with_limit(
+            &encoding,
+            body,
+            MAX_DECOMPRESSED_JSON_BYTES,
+        )
+        .map_err(|error| format!("解压响应失败: {error}"))?,
+        None => None,
+    };
+    let json_bytes = decoded.as_deref().unwrap_or(body);
+    serde_json::from_slice(json_bytes).map_err(|error| format!("解析 JSON 失败: {error}"))
 }
 
 pub(super) fn github_error(
@@ -160,11 +200,9 @@ pub(super) fn github_error(
 }
 
 pub async fn check(app: &AppHandle) -> Result<Option<Update>, String> {
-    let (update, ()) = tokio::join!(
-        tokio::time::timeout(CHECK_TIMEOUT, check_inner(app)),
-        super::upstream_update::check_and_publish(app),
-    );
-    update.map_err(|_| "检查更新超时，请检查网络后重试".to_owned())?
+    tokio::time::timeout(CHECK_TIMEOUT, check_inner(app))
+        .await
+        .map_err(|_| "检查更新超时，请检查网络后重试".to_owned())?
 }
 
 async fn check_inner(app: &AppHandle) -> Result<Option<Update>, String> {
@@ -176,22 +214,18 @@ async fn check_inner(app: &AppHandle) -> Result<Option<Update>, String> {
             .map(|token| token.0.as_str()),
     )?;
     let authenticated = headers.contains_key(AUTHORIZATION);
-    let client = reqwest::Client::builder()
-        .user_agent(concat!("cc-switch/", env!("CARGO_PKG_VERSION")))
-        .default_headers(headers.clone())
-        .connect_timeout(Duration::from_secs(10))
-        .timeout(CHECK_TIMEOUT)
-        .build()
-        .map_err(|error| format!("初始化更新请求失败: {error}"))?;
+    let client = crate::proxy::http_client::get();
+    let current = &app.package_info().version;
 
     // 按 SemVer 选择版本，不依赖 GitHub 的发布时间排序或 /releases/latest。
     let mut releases = Vec::new();
-    let mut page = 1;
-    loop {
+    for page in 1..=MAX_RELEASE_PAGES {
         let response = client
             .get(format!(
-                "https://api.github.com/repos/{REPOSITORY}/releases?per_page=100&page={page}"
+                "https://api.github.com/repos/{REPOSITORY}/releases?per_page={RELEASES_PER_PAGE}&page={page}"
             ))
+            .headers(headers.clone())
+            .timeout(CHECK_TIMEOUT)
             .send()
             .await
             .map_err(|error| format!("连接更新仓库失败: {error}"))?;
@@ -202,19 +236,21 @@ async fn check_inner(app: &AppHandle) -> Result<Option<Update>, String> {
                 authenticated,
             ));
         }
-        let batch: Vec<GitHubRelease> = response
-            .json()
+        let response_headers = response.headers().clone();
+        let body = response
+            .bytes()
             .await
             .map_err(|error| format!("读取发布列表失败: {error}"))?;
-        let has_next_page = batch.len() == 100;
+        let batch: Vec<GitHubRelease> = decode_github_json(&response_headers, &body)
+            .map_err(|error| format!("读取发布列表失败: {error}"))?;
+        let stop = should_stop_paging(&batch, current);
         releases.extend(batch);
-        if !has_next_page {
+        if stop {
             break;
         }
-        page += 1;
     }
 
-    let Some((version, release)) = latest_release(&releases, &app.package_info().version) else {
+    let Some((version, release)) = latest_release(&releases, current) else {
         return Ok(None);
     };
     let manifest = release
@@ -224,13 +260,18 @@ async fn check_inner(app: &AppHandle) -> Result<Option<Update>, String> {
         .expect("latest_release 已检查更新清单存在");
 
     // 清单和安装包均使用公开直链，Token 只用于前面的 GitHub API 请求。
-    let builder = app
+    let mut builder = app
         .updater_builder()
         .headers(HeaderMap::new())
         .endpoints(vec![public_asset_url(release, manifest)?])
         .map_err(|error| format!("设置更新源失败: {error}"))?
         .version_comparator(|current, release| release.version.cmp_precedence(&current).is_gt())
         .timeout(CHECK_TIMEOUT);
+    if let Some(proxy_url) =
+        crate::proxy::http_client::get_current_proxy_url().and_then(|raw| Url::parse(&raw).ok())
+    {
+        builder = builder.proxy(proxy_url);
+    }
     // MSI 更新不得自动重启系统。
     #[cfg(target_os = "windows")]
     let builder = builder.installer_arg("REBOOT=ReallySuppress");
@@ -396,5 +437,51 @@ mod tests {
             github_error(reqwest::StatusCode::UNAUTHORIZED, &HeaderMap::new(), true)
                 .contains("更新或清空 Token")
         );
+    }
+
+    #[test]
+    fn stops_paging_once_current_or_older_complete_release_appears() {
+        let current = Version::parse("4.0.57-1").unwrap();
+        assert!(should_stop_paging(&[release("v4.0.58-1")], &current));
+
+        let newer_full_page: Vec<_> = (1..=RELEASES_PER_PAGE)
+            .map(|i| release(&format!("v4.0.{}-1", 57 + i)))
+            .collect();
+        assert!(!should_stop_paging(&newer_full_page, &current));
+
+        let mut with_draft_old = newer_full_page.clone();
+        let mut draft_old = release("v4.0.55-1");
+        draft_old.draft = true;
+        with_draft_old[RELEASES_PER_PAGE - 1] = draft_old;
+        assert!(!should_stop_paging(&with_draft_old, &current));
+
+        let mut with_current = newer_full_page;
+        with_current[RELEASES_PER_PAGE - 1] = release("v4.0.57-1");
+        assert!(should_stop_paging(&with_current, &current));
+    }
+
+    #[test]
+    fn decodes_plain_and_gzip_github_json_responses() {
+        use flate2::{write::GzEncoder, Compression};
+        use std::io::Write;
+
+        let request_headers = github_headers(None).unwrap();
+        assert_eq!(request_headers[ACCEPT_ENCODING], "gzip");
+        assert!(request_headers.contains_key(USER_AGENT));
+
+        let raw = br#"[{"tag_name":"v4.0.57-1","draft":false,"assets":[]}]"#;
+        let plain: Vec<GitHubRelease> = decode_github_json(&HeaderMap::new(), raw).unwrap();
+        assert_eq!(plain.len(), 1);
+        assert_eq!(plain[0].tag_name, "v4.0.57-1");
+
+        let mut encoder = GzEncoder::new(Vec::new(), Compression::default());
+        encoder.write_all(raw).unwrap();
+        let compressed = encoder.finish().unwrap();
+
+        let mut resp_headers = HeaderMap::new();
+        resp_headers.insert("content-encoding", HeaderValue::from_static("gzip"));
+        let decoded: Vec<GitHubRelease> = decode_github_json(&resp_headers, &compressed).unwrap();
+        assert_eq!(decoded.len(), 1);
+        assert_eq!(decoded[0].tag_name, "v4.0.57-1");
     }
 }

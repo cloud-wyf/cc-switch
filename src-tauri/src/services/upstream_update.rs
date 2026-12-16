@@ -35,7 +35,7 @@ pub struct UpstreamStatus {
     pub error: Option<String>,
 }
 
-#[derive(Deserialize)]
+#[derive(Clone, Deserialize)]
 struct Release {
     tag_name: String,
     draft: bool,
@@ -80,7 +80,23 @@ fn pending_releases(releases: Vec<Release>, current: &Version) -> Vec<UpstreamRe
         .collect()
 }
 
+fn should_stop_paging(batch: &[Release], current: &Version) -> bool {
+    if batch.len() < super::app_updater::RELEASES_PER_PAGE {
+        return true;
+    }
+    batch.iter().any(|release| {
+        !release.draft
+            && !release.prerelease
+            && Version::parse(release.tag_name.trim_start_matches('v'))
+                .ok()
+                .is_some_and(|version| {
+                    version.pre.is_empty() && !version.cmp_precedence(current).is_gt()
+                })
+    })
+}
+
 async fn check(current: &str) -> Result<Vec<UpstreamRelease>, String> {
+    let current = Version::parse(current).map_err(|error| format!("上游基线版本无效: {error}"))?;
     let settings = crate::settings::get_settings();
     let headers = super::app_updater::github_headers(
         settings
@@ -89,20 +105,16 @@ async fn check(current: &str) -> Result<Vec<UpstreamRelease>, String> {
             .map(|token| token.0.as_str()),
     )?;
     let authenticated = headers.contains_key(AUTHORIZATION);
-    let client = reqwest::Client::builder()
-        .user_agent(concat!("cc-switch/", env!("CARGO_PKG_VERSION")))
-        .default_headers(headers)
-        .connect_timeout(Duration::from_secs(10))
-        .timeout(TIMEOUT)
-        .build()
-        .map_err(|error| format!("初始化上游检查失败: {error}"))?;
+    let client = crate::proxy::http_client::get();
     let mut releases = Vec::new();
-    let mut page = 1;
-    loop {
+    for page in 1..=super::app_updater::MAX_RELEASE_PAGES {
         let response = client
             .get(format!(
-                "https://api.github.com/repos/{REPOSITORY}/releases?per_page=100&page={page}"
+                "https://api.github.com/repos/{REPOSITORY}/releases?per_page={}&page={page}",
+                super::app_updater::RELEASES_PER_PAGE
             ))
+            .headers(headers.clone())
+            .timeout(TIMEOUT)
             .send()
             .await
             .map_err(|error| format!("连接上游仓库失败: {error}"))?;
@@ -119,24 +131,25 @@ async fn check(current: &str) -> Result<Vec<UpstreamRelease>, String> {
                 )
             ));
         }
-        let batch: Vec<Release> = response
-            .json()
+        let response_headers = response.headers().clone();
+        let body = response
+            .bytes()
             .await
             .map_err(|error| format!("读取上游发布列表失败: {error}"))?;
-        let has_next = batch.len() == 100;
+        let batch: Vec<Release> = super::app_updater::decode_github_json(&response_headers, &body)
+            .map_err(|error| format!("读取上游发布列表失败: {error}"))?;
+        let stop = should_stop_paging(&batch, &current);
         releases.extend(batch);
-        if !has_next {
+        if stop {
             break;
         }
-        page += 1;
     }
-    let current = Version::parse(current).map_err(|error| format!("上游基线版本无效: {error}"))?;
     Ok(pending_releases(releases, &current))
 }
 
-pub async fn check_and_publish(app: &AppHandle) {
+pub async fn check_and_publish(app: &AppHandle) -> UpstreamStatus {
     let Ok(_guard) = CHECKING.try_lock() else {
-        return;
+        return status();
     };
     let mut next = status();
     let result = tokio::time::timeout(TIMEOUT, check(&next.current_version))
@@ -155,6 +168,7 @@ pub async fn check_and_publish(app: &AppHandle) {
     }
     *STATUS.lock_recover() = Some(next.clone());
     let _ = app.emit(EVENT, &next);
+    next
 }
 
 #[cfg(test)]
@@ -181,5 +195,35 @@ mod tests {
             ["4.0.50", "4.0.49"]
         );
         assert_eq!(result[1].notes, "forty-nine");
+    }
+
+    #[test]
+    fn stops_paging_once_baseline_or_older_stable_release_appears() {
+        let current = Version::parse("4.0.56").unwrap();
+        let make = |tag: &str, draft: bool, prerelease: bool| Release {
+            tag_name: tag.to_owned(),
+            draft,
+            prerelease,
+            body: None,
+            published_at: None,
+        };
+        assert!(should_stop_paging(
+            &[make("v4.0.57", false, false)],
+            &current
+        ));
+
+        let page_size = super::super::app_updater::RELEASES_PER_PAGE;
+        let newer_page: Vec<_> = (1..=page_size)
+            .map(|i| make(&format!("v4.0.{}", 56 + i), false, false))
+            .collect();
+        assert!(!should_stop_paging(&newer_page, &current));
+
+        let mut with_prerelease_old = vec![make("v4.0.57", false, false); page_size];
+        with_prerelease_old[page_size - 1] = make("v4.0.55", false, true);
+        assert!(!should_stop_paging(&with_prerelease_old, &current));
+
+        let mut with_baseline = vec![make("v4.0.57", false, false); page_size];
+        with_baseline[page_size - 1] = make("v4.0.56", false, false);
+        assert!(should_stop_paging(&with_baseline, &current));
     }
 }

@@ -64,6 +64,7 @@ export function AboutSection({
     checkUpdate,
     resetDismiss,
     isChecking,
+    isCheckingApp: contextCheckingApp,
     checkingSource,
     autoUpdateSupported,
     autoUpdateDownloading,
@@ -72,7 +73,8 @@ export function AboutSection({
     startAutoDownload,
   } = useUpdate();
   const isCheckingApp =
-    checkingSource !== undefined ? checkingSource === "app" : isChecking;
+    contextCheckingApp ??
+    (checkingSource !== undefined ? checkingSource === "app" : isChecking);
 
   const handleAutoUpdateChange = useCallback(
     async (enabled: boolean) => {
@@ -222,7 +224,7 @@ export function AboutSection({
           variant={hasUpdate ? "solid" : "neutral"}
           size="regular"
           onClick={handleCheckUpdate}
-          disabled={isChecking || isDownloading}
+          disabled={isCheckingApp || isDownloading}
         >
           {isDownloading ? (
             <>

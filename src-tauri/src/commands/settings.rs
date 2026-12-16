@@ -559,6 +559,13 @@ pub fn get_upstream_update_status() -> crate::services::upstream_update::Upstrea
     crate::services::upstream_update::status()
 }
 
+#[tauri::command]
+pub async fn check_upstream_update(
+    app: AppHandle,
+) -> crate::services::upstream_update::UpstreamStatus {
+    crate::services::upstream_update::check_and_publish(&app).await
+}
+
 /// 数据库恢复页使用相同的自用更新源和可选 Token。
 /// 自动更新的状态：能不能自动安装、是否在下载、已下好待装的版本。
 #[tauri::command]

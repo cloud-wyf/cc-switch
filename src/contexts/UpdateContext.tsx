@@ -12,6 +12,7 @@ import {
   UPDATE_READY_EVENT,
   UPSTREAM_UPDATE_EVENT,
   checkForUpdate,
+  checkUpstreamUpdate,
   getUpstreamUpdateStatus,
 } from "../lib/updater";
 import { toast } from "../lib/toast";
@@ -27,6 +28,8 @@ interface UpdateContextValue {
   hasUpdate: boolean;
   updateInfo: UpdateInfo | null;
   isChecking: boolean;
+  isCheckingApp: boolean;
+  isCheckingUpstream: boolean;
   checkingSource: UpdateCheckSource | null;
   error: string | null;
   upstreamStatus: UpstreamStatus | null;
@@ -62,9 +65,8 @@ export function UpdateProvider({ children }: { children: React.ReactNode }) {
 
   const [hasUpdate, setHasUpdate] = useState(false);
   const [updateInfo, setUpdateInfo] = useState<UpdateInfo | null>(null);
-  const [isChecking, setIsChecking] = useState(false);
-  const [checkingSource, setCheckingSource] =
-    useState<UpdateCheckSource | null>(null);
+  const [isCheckingApp, setIsCheckingApp] = useState(false);
+  const [isCheckingUpstream, setIsCheckingUpstream] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [upstreamStatus, setUpstreamStatus] = useState<UpstreamStatus | null>(
     null,
@@ -172,13 +174,27 @@ export function UpdateProvider({ children }: { children: React.ReactNode }) {
     };
   }, [refreshAutoUpdate]);
 
-  const isCheckingRef = useRef(false);
+  const isCheckingAppRef = useRef(false);
+  const isCheckingUpstreamRef = useRef(false);
 
   const checkUpdate = useCallback(async (source: UpdateCheckSource = "app") => {
-    if (isCheckingRef.current) return false;
-    isCheckingRef.current = true;
-    setIsChecking(true);
-    setCheckingSource(source);
+    if (source === "upstream") {
+      if (isCheckingUpstreamRef.current) return false;
+      isCheckingUpstreamRef.current = true;
+      setIsCheckingUpstream(true);
+      try {
+        const status = await checkUpstreamUpdate();
+        setUpstreamStatus(status);
+        return status.releases.length > 0;
+      } finally {
+        setIsCheckingUpstream(false);
+        isCheckingUpstreamRef.current = false;
+      }
+    }
+
+    if (isCheckingAppRef.current) return false;
+    isCheckingAppRef.current = true;
+    setIsCheckingApp(true);
     setError(null);
 
     try {
@@ -206,9 +222,8 @@ export function UpdateProvider({ children }: { children: React.ReactNode }) {
       setHasUpdate(false);
       throw err; // 抛出错误让调用方处理
     } finally {
-      setIsChecking(false);
-      setCheckingSource(null);
-      isCheckingRef.current = false;
+      setIsCheckingApp(false);
+      isCheckingAppRef.current = false;
     }
   }, []);
 
@@ -270,17 +285,27 @@ export function UpdateProvider({ children }: { children: React.ReactNode }) {
     localStorage.removeItem(DISMISSED_VERSION_KEY);
   }, []);
 
-  // 应用启动时自动检查更新
+  // 应用启动时自动检查更新（本项目与上游并行、互不阻塞）
   useEffect(() => {
     // 延迟1秒后检查，避免影响启动体验
     const timer = setTimeout(() => {
-      checkUpdate().catch((err) =>
+      checkUpdate("app").catch((err) =>
         notifyBackgroundTaskFailed("updateCheck", err),
+      );
+      void checkUpdate("upstream").catch((err) =>
+        console.warn("检查上游更新失败:", err),
       );
     }, 1000);
 
     return () => clearTimeout(timer);
   }, [checkUpdate]);
+
+  const isChecking = isCheckingApp || isCheckingUpstream;
+  const checkingSource: UpdateCheckSource | null = isCheckingApp
+    ? "app"
+    : isCheckingUpstream
+      ? "upstream"
+      : null;
 
   // 后端手里有下好的包，就算有更新：离线、或主窗口重建后联网检查还没成功，
   // 侧栏红点和关于页的安装按钮也要在（安装命令离线时会直接装缓存的包）
@@ -298,6 +323,8 @@ export function UpdateProvider({ children }: { children: React.ReactNode }) {
     hasUpdate: hasUpdate || !!readyUpdate,
     updateInfo: effectiveUpdateInfo,
     isChecking,
+    isCheckingApp,
+    isCheckingUpstream,
     checkingSource,
     error,
     upstreamStatus,

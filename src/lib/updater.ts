@@ -47,6 +47,10 @@ export function getUpstreamUpdateStatus(): Promise<UpstreamStatus> {
   return invoke("get_upstream_update_status");
 }
 
+export function checkUpstreamUpdate(): Promise<UpstreamStatus> {
+  return invoke("check_upstream_update");
+}
+
 export async function checkForUpdate(): Promise<
   { status: "up-to-date" } | { status: "available"; info: UpdateInfo }
 > {

@@ -9,10 +9,15 @@ import { extractErrorMessage } from "@/utils/errorUtils";
 
 export function UpstreamUpdateSection() {
   const { t } = useTranslation();
-  const { upstreamStatus, checkUpdate, isChecking, checkingSource } =
-    useUpdate();
+  const {
+    upstreamStatus,
+    checkUpdate,
+    isCheckingUpstream: contextCheckingUpstream,
+    checkingSource,
+  } = useUpdate();
   if (!upstreamStatus) return null;
-  const isCheckingUpstream = checkingSource === "upstream";
+  const isCheckingUpstream =
+    contextCheckingUpstream ?? checkingSource === "upstream";
   const { currentVersion, releases, error, checked } = upstreamStatus;
   const latest = releases[0]?.version;
   return (
@@ -40,7 +45,7 @@ export function UpstreamUpdateSection() {
           type="button"
           variant="neutral"
           size="compact"
-          disabled={isChecking}
+          disabled={isCheckingUpstream}
           onClick={() => {
             void checkUpdate("upstream").catch((err) =>
               toast.error(t("settings.checkUpdateFailed"), {

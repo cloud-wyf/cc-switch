@@ -53,6 +53,22 @@ export const handlers = [
       routingInUse: false,
     }),
   ),
+  http.post(`${TAURI_ENDPOINT}/get_upstream_update_status`, () =>
+    success({
+      currentVersion: "4.0.56",
+      releases: [],
+      checked: false,
+      error: null,
+    }),
+  ),
+  http.post(`${TAURI_ENDPOINT}/check_upstream_update`, () =>
+    success({
+      currentVersion: "4.0.56",
+      releases: [],
+      checked: true,
+      error: null,
+    }),
+  ),
   http.post("http://tauri.local/get_qoder_auth_status", () =>
     HttpResponse.json({ installed: true, loggedIn: false }),
   ),

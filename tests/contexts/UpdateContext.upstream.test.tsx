@@ -6,6 +6,7 @@ import type { UpstreamStatus } from "@/lib/updater";
 const mocks = vi.hoisted(() => ({
   listeners: new Map<string, (event: { payload: unknown }) => void>(),
   checkForUpdate: vi.fn(),
+  checkUpstreamUpdate: vi.fn(),
   getUpstreamUpdateStatus: vi.fn(),
   info: vi.fn(),
 }));
@@ -20,6 +21,7 @@ vi.mock("@tauri-apps/api/event", () => ({
 vi.mock("@/lib/updater", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/lib/updater")>()),
   checkForUpdate: mocks.checkForUpdate,
+  checkUpstreamUpdate: mocks.checkUpstreamUpdate,
   getUpstreamUpdateStatus: mocks.getUpstreamUpdateStatus,
 }));
 vi.mock("@/lib/toast", () => ({ toast: { info: mocks.info } }));
@@ -52,6 +54,9 @@ beforeEach(() => {
   mocks.listeners.clear();
   mocks.info.mockReset();
   mocks.checkForUpdate.mockReset().mockResolvedValue({ status: "up-to-date" });
+  mocks.checkUpstreamUpdate
+    .mockReset()
+    .mockResolvedValue({ ...pending, releases: [] });
   mocks.getUpstreamUpdateStatus
     .mockReset()
     .mockResolvedValue({ ...pending, releases: [] });
@@ -100,12 +105,19 @@ describe("upstream update state", () => {
     expect(context.hasUpstreamUpdate).toBe(false);
   });
 
-  it("tracks checkingSource per trigger and clears it after check completes", async () => {
-    let resolveCheck!: (value: { status: "up-to-date" }) => void;
+  it("checks upstream and app updates independently without blocking each other", async () => {
+    let resolveApp!: (value: { status: "up-to-date" }) => void;
+    let resolveUpstream!: (value: UpstreamStatus) => void;
     mocks.checkForUpdate.mockImplementation(
       () =>
         new Promise((resolve) => {
-          resolveCheck = resolve;
+          resolveApp = resolve;
+        }),
+    );
+    mocks.checkUpstreamUpdate.mockImplementation(
+      () =>
+        new Promise((resolve) => {
+          resolveUpstream = resolve;
         }),
     );
     render(
@@ -115,18 +127,39 @@ describe("upstream update state", () => {
     );
     await waitFor(() => expect(context.upstreamStatus).not.toBeNull());
 
-    let pendingPromise!: Promise<boolean>;
+    let upstreamPromise!: Promise<boolean>;
     act(() => {
-      pendingPromise = context.checkUpdate("upstream");
+      upstreamPromise = context.checkUpdate("upstream");
     });
-    expect(context.isChecking).toBe(true);
+    expect(mocks.checkUpstreamUpdate).toHaveBeenCalledTimes(1);
+    expect(mocks.checkForUpdate).not.toHaveBeenCalled();
+    expect(context.isCheckingUpstream).toBe(true);
+    expect(context.isCheckingApp).toBe(false);
+    expect(context.checkingSource).toBe("upstream");
+
+    let appPromise!: Promise<boolean>;
+    act(() => {
+      appPromise = context.checkUpdate("app");
+    });
+    expect(mocks.checkForUpdate).toHaveBeenCalledTimes(1);
+    expect(context.isCheckingApp).toBe(true);
+    expect(context.isCheckingUpstream).toBe(true);
+
+    await act(async () => {
+      resolveApp({ status: "up-to-date" });
+      await appPromise;
+    });
+    expect(context.isCheckingApp).toBe(false);
+    expect(context.isCheckingUpstream).toBe(true);
     expect(context.checkingSource).toBe("upstream");
 
     await act(async () => {
-      resolveCheck({ status: "up-to-date" });
-      await pendingPromise;
+      resolveUpstream(pending);
+      await upstreamPromise;
     });
     expect(context.isChecking).toBe(false);
+    expect(context.isCheckingUpstream).toBe(false);
     expect(context.checkingSource).toBeNull();
+    expect(context.hasUpstreamUpdate).toBe(true);
   });
 });
