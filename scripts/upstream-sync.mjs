@@ -1,5 +1,6 @@
 import { spawnSync } from "node:child_process";
-import { existsSync } from "node:fs";
+import { createHash } from "node:crypto";
+import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { LOCAL_GIT_SYNC_SETTINGS } from "./setup-git-sync.mjs";
@@ -32,7 +33,7 @@ export const PROTECTED_PERSONAL_PATTERNS = Object.freeze([
   /^src\/i18n\/personal\//,
   /^src\/components\/apps\/(personalToolExecution\.ts|ToolNetworkSelect\.tsx|ToolActionProgress\.tsx)$/,
   /^src\/components\/providers\/forms\/ProxyScriptField\.tsx$/,
-  /^scripts\/(release|windows-release|validate-release|generate-updater-manifest|personal-presets-plugin|setup-git-sync|upstream-sync)\.mjs$/,
+  /^scripts\/(ci-local|release|verify-release|windows-release|validate-release|generate-updater-manifest|personal-presets-plugin|setup-git-sync|upstream-sync)\.mjs$/,
   /^docs\/personal\//,
   /^docs\/guides\/(local-release|upstream-sync.*)\.md$/,
   /^AGENTS\.md$/,
@@ -177,10 +178,87 @@ function printGroups(groups) {
   }
 }
 
+export function readGitBlobBytes(targetRef, blobPath, cwd = PROJECT_ROOT) {
+  const result = spawnSync("git", ["show", `${targetRef}:${blobPath}`], {
+    cwd,
+    encoding: null,
+    windowsHide: true,
+    maxBuffer: 32 * 1024 * 1024,
+  });
+  if (result.error) throw result.error;
+  if (result.status !== 0) {
+    const detail = [
+      result.stderr?.toString("utf8"),
+      result.stdout?.toString("utf8"),
+    ]
+      .filter(Boolean)
+      .join("\n")
+      .trim();
+    throw new Error(`无法读取 ${targetRef}:${blobPath}：${detail}`);
+  }
+  return result.stdout;
+}
+
+export function syncUpstreamReadme({
+  targetRef,
+  root = PROJECT_ROOT,
+  readBlob = readGitBlobBytes,
+}) {
+  const upstreamBytes = readBlob(targetRef, "README.md", root);
+  if (!Buffer.isBuffer(upstreamBytes) || upstreamBytes.length === 0) {
+    throw new Error(`${targetRef}:README.md 内容为空`);
+  }
+  const outputPath = path.join(root, "README_UPSTREAM.md");
+  const currentBytes = existsSync(outputPath) ? readFileSync(outputPath) : null;
+  const changed = !currentBytes || !currentBytes.equals(upstreamBytes);
+  if (changed) {
+    writeFileSync(outputPath, upstreamBytes);
+  }
+  return {
+    targetRef,
+    outputPath,
+    changed,
+    bytes: upstreamBytes.length,
+    sha256: createHash("sha256").update(upstreamBytes).digest("hex"),
+  };
+}
+
+function resolveDefaultReadmeTarget(root, mergeInProgress) {
+  if (mergeInProgress) return "MERGE_HEAD";
+  const versionFile = path.join(root, "src-tauri", "upstream-version.json");
+  if (existsSync(versionFile)) {
+    const parsed = JSON.parse(readFileSync(versionFile, "utf8"));
+    if (parsed?.commit) return parsed.commit;
+  }
+  return "upstream/main";
+}
+
 function main() {
   const args = process.argv.slice(2);
   const onlyConflicts = args.includes("--conflicts");
-  const targetRef = args.find((arg) => !arg.startsWith("-")) ?? "upstream/main";
+  const syncReadmeMode = args.includes("--sync-readme");
+  const positionalRef = args.find((arg) => !arg.startsWith("-"));
+  const targetRef = positionalRef ?? "upstream/main";
+
+  const gitDir = runGit(["rev-parse", "--git-dir"]).stdout.trim();
+  const mergeInProgress = existsSync(
+    path.resolve(PROJECT_ROOT, gitDir, "MERGE_HEAD"),
+  );
+
+  if (syncReadmeMode) {
+    const resolvedRef =
+      positionalRef ?? resolveDefaultReadmeTarget(PROJECT_ROOT, mergeInProgress);
+    const result = syncUpstreamReadme({
+      targetRef: resolvedRef,
+      root: PROJECT_ROOT,
+    });
+    console.log(
+      result.changed
+        ? `已按原始字节同步 README_UPSTREAM.md（来源 ${result.targetRef}，${result.bytes} 字节，SHA-256 ${result.sha256.slice(0, 12)}）。`
+        : `README_UPSTREAM.md 已与 ${result.targetRef}:README.md 逐字节一致（${result.bytes} 字节）。`,
+    );
+    return;
+  }
 
   const missingSettings = checkLocalGitSettings();
   if (missingSettings.length > 0) {
@@ -198,11 +276,6 @@ function main() {
     );
   }
 
-  const gitDir = runGit(["rev-parse", "--git-dir"]).stdout.trim();
-  const mergeInProgress = existsSync(
-    path.resolve(PROJECT_ROOT, gitDir, "MERGE_HEAD"),
-  );
-
   if (onlyConflicts || mergeInProgress) {
     const unmerged = runGit(["diff", "--name-only", "--diff-filter=U"])
       .stdout.split(/\r?\n/)
@@ -213,6 +286,20 @@ function main() {
         : "\n模式：检查工作区未解决冲突文件",
     );
     printGroups(classifyConflicts(unmerged));
+    if (mergeInProgress) {
+      try {
+        const upstreamBytes = readGitBlobBytes("MERGE_HEAD", "README.md");
+        const localPath = path.join(PROJECT_ROOT, "README_UPSTREAM.md");
+        const localBytes = existsSync(localPath) ? readFileSync(localPath) : null;
+        if (!localBytes || !localBytes.equals(upstreamBytes)) {
+          console.log(
+            "\n[提示] README_UPSTREAM.md 与 MERGE_HEAD:README.md 字节不一致，可运行 `pnpm sync:readme` 按原始字节同步（满足 readmeParity.test.ts）。",
+          );
+        }
+      } catch {
+        // 忽略无法读取上游 README 的情况，不阻断冲突分诊。
+      }
+    }
     return;
   }
 

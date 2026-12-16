@@ -1,5 +1,7 @@
+import { mkdtempSync, readFileSync, rmSync } from "node:fs";
+import os from "node:os";
 import path from "node:path";
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it } from "vitest";
 import {
   matchPresetModule,
   personalPresetsPlugin,
@@ -10,9 +12,18 @@ import {
   classifyConflicts,
   findUncoveredPresetFiles,
   parseMergeTreeConflicts,
+  syncUpstreamReadme,
 } from "../../scripts/upstream-sync.mjs";
 
 const ROOT = path.resolve("/repo");
+const tempDirs = new Set();
+
+afterEach(() => {
+  for (const dir of tempDirs) {
+    rmSync(dir, { recursive: true, force: true });
+  }
+  tempDirs.clear();
+});
 
 describe("personalPresetsPlugin", () => {
   it("仅拦截 src/components 下的非白名单导入方", () => {
@@ -129,5 +140,38 @@ describe("upstream-sync helper", () => {
         "src/config/otherHelper.ts",
       ]),
     ).toEqual(["src/config/newAppProviderPresets.ts"]);
+  });
+
+  it("将 ci-local.mjs 和 verify-release.mjs 归类为受保护自用核心", () => {
+    expect(classifyConflictPath("scripts/ci-local.mjs")).toBe(
+      "protectedPersonal",
+    );
+    expect(classifyConflictPath("scripts/verify-release.mjs")).toBe(
+      "protectedPersonal",
+    );
+  });
+
+  it("按原始字节同步 README_UPSTREAM.md 且保持幂等", () => {
+    const dir = mkdtempSync(path.join(os.tmpdir(), "cc-switch-readme-sync-"));
+    tempDirs.add(dir);
+    const raw = Buffer.from("# Upstream\r\nLine 2\nLine 3\n", "utf8");
+    const readBlob = () => raw;
+
+    const first = syncUpstreamReadme({
+      targetRef: "89ba960397",
+      root: dir,
+      readBlob,
+    });
+    expect(first.changed).toBe(true);
+    expect(first.bytes).toBe(raw.length);
+    expect(readFileSync(path.join(dir, "README_UPSTREAM.md"))).toEqual(raw);
+
+    const second = syncUpstreamReadme({
+      targetRef: "89ba960397",
+      root: dir,
+      readBlob,
+    });
+    expect(second.changed).toBe(false);
+    expect(second.sha256).toBe(first.sha256);
   });
 });

@@ -113,6 +113,7 @@ git diff "$syncBase" "$syncTarget" -- "路径"
 `:1` 是共同基线，`:2` 是自用版，`:3` 是上游。
 
 - **供应商预设与新应用**：原始 `src/config/*ProviderPresets.ts` 和原始目录测试直接跟随上游；产品表单无需改动导入路径，由 `scripts/personal-presets-plugin.mjs` 在构建与测试期自动替换为 `personalProviderPresets.ts` 的过滤结果。若预检告警或上游新增了新的 `*ProviderPresets.ts`，必须同步在 `src/config/personalProviderPresets.ts` 与 `scripts/personal-presets-plugin.mjs` 登记并补测试，不能只靠界面隐藏。
+- **上游参考 README 同步**：合并过程中（或更新 `upstream-version.json` 后）运行 `pnpm sync:readme`（可传具体目标 SHA，合并态默认读取 `MERGE_HEAD`），按原始二进制字节将上游 `README.md` 写入 `README_UPSTREAM.md`，避免 PowerShell 文本管道改写换行导致 `tests/config/readmeParity.test.ts` 失败。`pnpm sync:conflicts` 在合并态检测到字节不一致时也会主动提示。
 - **更新错误显示**：保留私有更新链路，并合入上游更准确的错误描述，避免退回只显示通用失败信息。
 
 每个文件解决后执行 `git add -- "路径"`，确认继续删除的文件执行 `git rm -- "路径"`（`rerere` 会记录已审阅的文本解法并在后续同类冲突中复用，但不能替代语义核对与测试）。全部解完后复查 `pnpm sync:conflicts` 确认为 0 冲突。

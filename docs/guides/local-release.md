@@ -7,9 +7,9 @@
 用户在本项目说“发布”“发版”“发布当前修改”“打包并发布”，即授权执行以下完整流程：
 
 ```text
-检查变更 → 确定版本和发布说明 → 本地验证 (pnpm ci:local) → 提交源码
-→ 推送 main 并等待该提交的 CI 通过 → 创建并推送 Tag → 复用或触发同版本 GitHub Actions
-→ GitHub 编译与签名 → 上传草稿附件 → 发布 Release → 下载核验
+检查变更 → 确定版本和发布说明 → 本地验证 (pnpm ci:local) → 提交并推送 main
+→ pnpm release --tag <Tag>（自动等待 CI 通过 → 推 Tag 前建/更草稿 → 推送 Tag
+→ 复用或触发 GitHub 构建与签名 → 发布 Release → 自动执行远程核验）
 ```
 
 这些指令已包含必要提交、推送、Tag 和 Release 操作的确认，不再逐项询问。发布前简述将发布的变更、版本及仓库即可继续。用户明确限定“只提交”“只打包”“暂不发布”时，按限定执行；仅讨论或编写本规范不启动发布。
@@ -26,8 +26,11 @@
 | 构建目标 | `x86_64-pc-windows-msvc`，MSI、NSIS EXE、便携 ZIP                                         |
 | 工具链   | 以 `.node-version`、`rust-toolchain.toml`、`package.json` 的 `packageManager` 为准        |
 | 私钥     | Actions Secret `TAURI_SIGNING_PRIVATE_KEY`；本机备用沿用 `~/.tauri/cc-switch-updater.key` |
-| 发布命令 | `pnpm release --tag <本次Tag>`                                                            |
-| 本机记录 | Git 忽略的 `release/<Tag>/`，日志和校验记录可放其 `validation/` 子目录                    |
+| 发布命令 | `pnpm release --tag <本次Tag>`（校验说明、等 CI、先建草稿、推 Tag、等云端发布并自动远程核验） |
+| 核验命令 | `pnpm release:verify --tag <本次Tag>`（逐文件重试下载 6 个附件并落盘校验报告）               |
+| 本机记录 | Git 忽略的 `release/<Tag>/`，日志和校验记录可放其 `validation/` 子目录                        |
+
+`pnpm release`、`pnpm release:check` 与 `pnpm release:verify` 调用 `gh` 时，若当前终端未显式设置 `HTTP_PROXY`/`HTTPS_PROXY`，会自动继承 `git config` 中的 `http.proxy`/`https.proxy`（不覆盖已有环境变量，也不在 GitHub Actions 环境生效）。
 
 `pnpm release` 与 `pnpm release:github` 均只使用 GitHub。`pnpm release:local` 只用于用户明确指定的本机发布；`--mode auto` 保留为显式可选模式，仅在确认额度阻塞时回退。普通 CI 和发布任务上限均为 120 分钟，CLI 等待上限为 150 分钟（包含排队）；等待超时不启动第二个发布者。
 
@@ -81,7 +84,7 @@ node "scripts/validate-release.mjs"
 | -------------------------- | ----------------------------------------------------------------------------------------------------------------------- |
 | 前端/UI                    | `pnpm ci:local -- --frontend-only`（含版本校验、类型检查、**全量** `pnpm format:check`、前端单测、前端构建）             |
 | 新增/修改应用内摘要        | `pnpm exec vitest run "tests/config/whatsNewEntries.test.ts" "tests/lib/whatsNew.test.ts"`，并确认全量 `pnpm format:check` 通过 |
-| 发布脚本、版本/更新链路    | `pnpm exec vitest run "tests/scripts/release.test.mjs" "tests/scripts/validate-release.test.mjs"`，以及受影响的更新测试 |
+| 发布脚本、版本/更新链路    | `pnpm exec vitest run "tests/scripts/release.test.mjs" "tests/scripts/verify-release.test.mjs" "tests/scripts/validate-release.test.mjs"`，以及受影响的更新测试 |
 | Rust 后端                  | `pnpm ci:local -- --rust-only`（Rust fmt、Windows x64 Clippy、**默认并行**后端测试）                                    |
 | 大范围上游合并、跨模块变更 | `pnpm ci:local`（与 `.github/workflows/ci.yml` 1:1 对齐的全量前后端门禁），并记录实际限制                                |
 | 纯文档                     | 内容、链接及格式检查；用户仅要求文档提交时不要求应用发版                                                                |
@@ -98,12 +101,12 @@ cargo test --locked --jobs 1 --no-fail-fast --target x86_64-pc-windows-msvc --ma
 
 测试使用隔离目录，不使用日常配置。新失败必须调查；不能直接忽略。已确认的既有 Windows 符号链接权限限制（错误 1314）逐项记录为未验证，不自动修改系统权限，不把未跑的云端 CI 写成通过。金标文件的真实输出空白不为消除 `diff --check` 提示而随意改动。
 
-## 4. 提交、等待 CI 通过后再推送 Tag
+## 4. 提交并推送 `main`
 
 1. 用明确路径暂存本次源码、重命名/删除、版本、摘要及相关文档；核对暂存差异和剩余工作区。发布源码应完整提交，工作区需干净。
 2. 提交本次修改。已有 `MERGE_HEAD` 时完成真实合并提交并检查父提交。
-3. 从四处一致的应用版本确定 `$releaseTag`，记录 `$releaseHead`。这些变量必须来自实际检查，下面的命令不能跳过预检直接粘贴。
-4. **先只推送 `main`，并等待该 `$releaseHead` 对应的 `CI`（`ci.yml`）全部通过，再创建并推送 `v*` Tag**。不要在 CI 尚未通过时把 `main` 和 Tag 一起推送，避免 CI 报错后白占版本号和 Tag。
+3. 从四处一致的应用版本确定 `$releaseTag`，记录 `$releaseHead`，确认中文发布说明已写入 `release/$releaseTag/release-notes.md`。
+4. **先只推送 `main`**，不要在 CI 尚未通过、草稿尚未创建前手动提前推送 `v*` Tag，避免 CI 报错白占版本号或与 `release.yml` 发生草稿说明竞态：
 
 ```powershell
 $releaseTag = "v$((Get-Content -Raw "package.json" | ConvertFrom-Json).version)"
@@ -111,28 +114,14 @@ $releaseHead = (git rev-parse HEAD).Trim()
 git push origin main
 ```
 
-推送 `main` 后查询并等待同一 `$releaseHead` 的 `ci.yml` 运行成功：
-
-```powershell
-gh run list --repo cloud-wyf/cc-switch --workflow ci.yml --commit "$releaseHead" --json databaseId,status,conclusion,url
-gh run watch <ciRunId> --repo cloud-wyf/cc-switch --exit-status
-```
-
+- 随后的 `pnpm release --tag "$releaseTag"` 会自动查询并等待 `$releaseHead` 对应的 `ci.yml` 通过。
 - 若本次 `CI` 失败且日志显示确定的格式、编译、Clippy 或测试断言报错，**禁止直接 `gh run rerun`**；必须先在本地通过 `pnpm ci:local`（或对应子项）同条件复现并修复，再提交推送 `main` 重新跑通 CI（此时尚未创建 Tag，无需递增修订号）。只有确认是 GitHub Runner 基础设施中断或网络超时等瞬时故障，才允许重跑。
-- 仅修改 `paths-ignore` 列表内文档且不会触发 `ci.yml` 时才跳过等待（常规应用发版含版本文件和摘要，一定会触发 CI）。
-
-CI 全部通过后，再创建附注 Tag 并推送（重试已有未发布版本时只核验，不重复创建或移动 Tag）：
-
-```powershell
-git tag -a "$releaseTag" -m "CC Switch $releaseTag (Windows x64)"
-git push origin "refs/tags/$releaseTag"
-```
-
-每条命令检查退出码，失败不继续。推送后核对远程 `main`、Tag 解引用到的提交都等于 `$releaseHead`。只推本仓库和本次 Tag，不使用 `--force`、`--tags`、`reset --hard`。大量文件可使用 Git 的 `--pathspec-from-file`，避免 Windows 参数长度限制。
+- 仅修改 `paths-ignore` 列表内文档且不会触发 `ci.yml` 时才允许显式传入 `--skip-ci-wait`（常规应用发版含版本文件和摘要，一定会触发 CI）。
+- 如需手工核对远程状态，确认远程 `main` 与后续推送的 `refs/tags/$releaseTag` 解引用均等于 `$releaseHead`。只推本仓库和本次 Tag，不使用 `--force`、`--tags`、`reset --hard`。大量文件可使用 Git 的 `--pathspec-from-file`，避免 Windows 参数长度限制。
 
 ## 5. 确保同版本只有一个发布者
 
-`release.yml` 会被 `v*` Tag 推送触发。默认复用对应 Tag/SHA 的活动任务，`pnpm release` 会等待其完成；没有活动任务时才手动触发。
+`release.yml` 会被 `v*` Tag 推送触发。`pnpm release` 在推送 Tag 后会短等 Tag 触发的活动任务出现并直接复用；仅在没有活动任务时才手动触发 `workflow_dispatch`。
 
 ```powershell
 gh run list --repo cloud-wyf/cc-switch --workflow release.yml --limit 100 --json databaseId,displayTitle,headBranch,headSha,event,status,conclusion,url
@@ -142,28 +131,29 @@ gh run list --repo cloud-wyf/cc-switch --workflow release.yml --limit 100 --json
 
 若云端抢先发布了相同源码的版本，转入远程核验并说明实际构建来源，不覆盖它。若源码身份不同，保留现场并报告冲突。继续使用本机构建需要新的版本号。
 
-## 6. 准备草稿并发布
+## 6. 预检、无竞态草稿创建与发布
 
-先运行只读云端预检（检查远程工作流，不要求本机具备 Rust 构建环境）：
+先运行只读云端预检（检查本地干净、`main` 已推送、中文发布说明非空、CI 状态、版本未发布及远程工作流就绪）：
 
 ```powershell
 pnpm release:check --tag "$releaseTag"
 ```
 
-无 Release 时，用已准备好的说明创建草稿，将 `--target` 固定为确切 SHA，不用分支名。数字预发布版本加 `--prerelease`；正式版本省略该参数。以下是自用数字预发布版的命令：
-
-```powershell
-gh release create "$releaseTag" --repo cloud-wyf/cc-switch --verify-tag --target "$releaseHead" --title "CC Switch $releaseTag（Windows x64）" --notes-file "release/$releaseTag/release-notes.md" --draft --prerelease
-```
-
-若草稿已存在，确认 `tag_name`、`target_commitish`、`draft` 和附件范围一致后复用；必要时仅更新草稿说明。不要重复创建。先写说明使 `latest.json` 一起带入本版说明，不在发布后单独改正文造成两处不一致。
+预检就绪后执行单命令发布：
 
 ```powershell
 pnpm release --tag "$releaseTag"
-if ($LASTEXITCODE -ne 0) { throw "GitHub 发布失败或等待超时，请检查本次 Actions 任务" }
+if ($LASTEXITCODE -ne 0) { throw "GitHub 发布或远程核验失败，请检查本次日志与 Actions 任务" }
 ```
 
-`pnpm release` 会复用 Tag 推送任务或触发新的手动任务，并等待 Release 完成。构建发生在 GitHub Runner 上；云端执行 `release:local` 表示使用该 Runner 的本地构建工具链，不会调用维护者电脑。任务仍在运行时不并行本机发布。
+`pnpm release` 按固定顺序幂等执行，彻底消除推 Tag 与建草稿的竞态窗口：
+
+1. 校验工作区干净、`HEAD` 已推送到远程 `main`、`release/$releaseTag/release-notes.md`（或 `--notes-file` 指定文件）存在且非空；
+2. 等待 `ci.yml` 对 `$releaseHead` 运行成功（失败立即中止，不建草稿、不推 Tag）；
+3. **在推送 Tag 之前**调用 GitHub API 创建或更新绑定 `target_commitish = $releaseHead` 与完整中文说明的 Release 草稿（已有同 SHA 草稿则复用并在正文不同时更新；数字预发布自动标记 `prerelease = true`）；
+4. 幂等创建本地附注 Tag 并推送 `refs/tags/$releaseTag`，再核对远程 Tag 指向 `$releaseHead`（拒绝移动已有 Tag）；
+5. 复用 Tag 推送触发的 `release.yml` 任务（或按需手动触发）并等待公开 Release 完成；构建发生在 GitHub Runner 上，云端执行 `release:local` 使用该 Runner 自身工具链；
+6. 自动调用远程核验（等同 `pnpm release:verify --tag "$releaseTag"`，可用 `--skip-verify` 显式跳过）。
 
 ### 明确指定本机发布时
 
@@ -202,13 +192,19 @@ Windows 发布构建保留 `opt-level = "s"`，但单独覆盖 Cargo 的 release
 
 ## 7. 远程核验与交付
 
-不能只依据发布命令的最后一句成功提示。完成以下核验并记录到 `release/<Tag>/validation/`：
+不能只依据发布命令的最后一句成功提示。`pnpm release` 末尾默认会自动执行远程核验；如需独立执行或复验任意已发布版本，运行：
 
-1. 通过 `gh api` / `gh release view` 确认 `cloud-wyf/cc-switch` 为公开仓库、正确 Tag、`target_commitish = $releaseHead`、`draft = false`、预发布标记符合版本规则；重新核对远程 main/Tag 和本地干净状态。
+```powershell
+pnpm release:verify --tag "$releaseTag"
+```
+
+脚本会逐项完成以下核验并将完整结果写入 `release/<Tag>/validation/remote-verification.json`：
+
+1. 通过 `gh api` 确认 `cloud-wyf/cc-switch` 为公开仓库、正确 Tag、`target_commitish` 与远程 Tag 指向提交一致、`draft = false`、预发布标记符合版本规则；核验当前版本时同步检查本地工作区干净、`HEAD` 与远程默认分支一致。
 2. 六个附件恰好齐全：`CC.Switch_<版本>_x64_en-US.msi`、其 `.sig`、`CC.Switch_<版本>_x64-setup.exe`、其 `.sig`、`cc-switch-<Tag>-x86_64-pc-windows-msvc-portable.zip`、`latest.json`。
-3. 用 `gh release download "$releaseTag" --repo cloud-wyf/cc-switch --dir <本次全新校验目录>` 重新下载；不覆盖其他版本的校验资料。每个文件的大小、SHA-256 与 GitHub 的附件元数据及 `digest` 一致；本机发布时还须与独立保存的构建产物比对。
+3. 自动继承 `git` 代理配置，在本次新建的独立校验目录逐文件重试下载（单文件最多重试 3 次），不覆盖其他版本的校验资料。核对每个文件的大小、SHA-256 与 GitHub 附件元数据及 `digest` 一致；若存在同提交的本机 `release/<Tag>/build-cache/build.json`，同步比对 5 个构建制品的哈希。
 4. 使用 `scripts/windows-release.mjs` 导出的 `verifyUpdaterSignature`，以应用原公钥验证下载后的 MSI、NSIS 及对应签名。使用 `scripts/validate-release.mjs` 的 `validateManifest` 检查下载后的清单：仅有 `windows-x86_64`、`windows-x86_64-msi`、`windows-x86_64-nsis`，URL 指向本仓库本次版本，签名与附件相同，默认入口等于 MSI 入口，`notes` 与 Release 说明一致。
-5. GitHub 构建时核对 Release 任务成功、任务检查的 Tag 对应本次 SHA，ZIP 包含本次 `cc-switch.exe` 与空的 `portable.ini`，并确认程序内嵌本次前端入口。本机发布时，上传使用的五个制品以 `release/<Tag>/build-cache/build.json` 及同目录副本为准，更新清单位于 `release/<Tag>/latest.json`。首次构建的 MSI/NSIS 也位于 `src-tauri/target/x86_64-pc-windows-msvc/release/bundle/`，文件名中的空格上传时变为点。核对 ZIP 包含本次 `cc-switch.exe` 与空的 `portable.ini`。首次构建还应确认最终程序内嵌本次前端入口；复用缓存时不能与已被其他构建覆盖的 `target` 或 `dist` 作比较，应使用匹配的构建记录和副本。
+5. 解压便携 ZIP 到独立子目录，确认恰好包含本次非空 `cc-switch.exe` 与 0 字节 `portable.ini`，并扫描 `cc-switch.exe` 确认内嵌 `index.html`、`assets/main-*.js` 前端入口与目标版本标识。本机发布时，上传使用的五个制品以 `release/<Tag>/build-cache/build.json` 及同目录副本为准，更新清单位于 `release/<Tag>/latest.json`。首次构建的 MSI/NSIS 也位于 `src-tauri/target/x86_64-pc-windows-msvc/release/bundle/`，文件名中的空格上传时变为点。复用缓存时不能与已被其他构建覆盖的 `target` 或 `dist` 作比较，应使用匹配的构建记录和副本。
 
 本项目更新器按 SemVer 检测自用预发布版，不依赖 GitHub 的“Latest”标记；不要为了显示 Latest 而将数字预发布版假标为稳定版。公开 Release 可直接下载。新版更新器默认匿名检查，可在「设置 → 关于」配置可选 GitHub API Token；Token 只用于 API 请求，清单与安装包走公开直链，签名验证保持不变。旧安装版需按原认证方式升级一次，或手动下载安装新版；本次设置不会修改已安装旧程序。
 

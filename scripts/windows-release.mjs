@@ -68,7 +68,37 @@ export function command(executable, args, options = {}) {
   return result.stdout?.trim() ?? "";
 }
 
-export function createGitHubClient(repository = RELEASE_REPOSITORY) {
+export function buildGitHubCommandEnv(
+  baseEnv = process.env,
+  readGitConfig = (key) => {
+    const res = spawnSync("git", ["config", "--get", key], {
+      cwd: PROJECT_ROOT,
+      encoding: "utf8",
+      windowsHide: true,
+    });
+    return res.status === 0 ? res.stdout.trim() : "";
+  },
+) {
+  if (baseEnv.GITHUB_ACTIONS === "true") return baseEnv;
+  const hasHttps = Boolean(baseEnv.HTTPS_PROXY || baseEnv.https_proxy);
+  const hasHttp = Boolean(baseEnv.HTTP_PROXY || baseEnv.http_proxy);
+  if (hasHttps && hasHttp) return baseEnv;
+  const gitHttps = hasHttps ? "" : readGitConfig("https.proxy");
+  const gitHttp = hasHttp ? "" : readGitConfig("http.proxy");
+  const resolvedHttps = gitHttps || gitHttp;
+  const resolvedHttp = gitHttp || gitHttps;
+  if (!resolvedHttps && !resolvedHttp) return baseEnv;
+  return {
+    ...baseEnv,
+    ...(!hasHttps && resolvedHttps ? { HTTPS_PROXY: resolvedHttps } : {}),
+    ...(!hasHttp && resolvedHttp ? { HTTP_PROXY: resolvedHttp } : {}),
+  };
+}
+
+export function createGitHubClient(
+  repository = RELEASE_REPOSITORY,
+  { env = buildGitHubCommandEnv() } = {},
+) {
   const base = `repos/${repository}`;
   const request = (
     endpoint,
@@ -79,6 +109,7 @@ export function createGitHubClient(repository = RELEASE_REPOSITORY) {
     if (file) args.push("--input", file);
     if (contentType) args.push("--header", `Content-Type: ${contentType}`);
     const output = command("gh", args, {
+      env,
       input: body === undefined ? undefined : JSON.stringify(body),
     });
     return output ? JSON.parse(output) : null;
@@ -94,18 +125,18 @@ export function createGitHubClient(repository = RELEASE_REPOSITORY) {
   const list = (endpoint, key) => {
     const separator = endpoint.includes("?") ? "&" : "?";
     const pages = JSON.parse(
-      command("gh", [
-        "api",
-        `${endpoint}${separator}per_page=100`,
-        "--paginate",
-        "--slurp",
-      ]),
+      command(
+        "gh",
+        ["api", `${endpoint}${separator}per_page=100`, "--paginate", "--slurp"],
+        { env },
+      ),
     );
     return pages.flatMap((page) => (key ? page[key] : page));
   };
   return {
     base,
     repository,
+    env,
     request,
     optional,
     list,
@@ -118,6 +149,14 @@ export function createGitHubClient(repository = RELEASE_REPOSITORY) {
         "同一 Tag 存在多个 Release，请先处理重复草稿",
       );
       return matches[0] ?? null;
+    },
+    branchCommit(branch) {
+      const object = optional(
+        `${base}/git/ref/heads/${encodeURIComponent(branch)}`,
+      )?.object;
+      if (!object) return null;
+      assert.equal(object.type, "commit", "默认分支必须指向源码提交");
+      return object.sha;
     },
     tagCommit(tag) {
       let object = optional(`${base}/git/ref/tags/${tag}`)?.object;
@@ -187,6 +226,7 @@ export function createReleaseContext(tag) {
     github,
     root: PROJECT_ROOT,
     defaultBranch: repository.default_branch,
+    defaultBranchCommit: github.branchCommit(repository.default_branch),
     ...readSource(),
     readSource,
     tagCommit: github.tagCommit(info.tag),

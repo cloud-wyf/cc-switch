@@ -11,9 +11,13 @@ import {
 import os from "node:os";
 import path from "node:path";
 import {
+  ensureDraftRelease,
+  ensureRemoteTag,
   executeRelease,
   parseReleaseOptions,
   quotaBlockReason,
+  resolveReleaseNotes,
+  waitForCiRun,
   waitForCloudRun,
 } from "../../scripts/release.mjs";
 import {
@@ -21,6 +25,7 @@ import {
   assertDraftRelease,
   assertRepositoryWriteAccess,
   assertReleaseSource,
+  buildGitHubCommandEnv,
   collectWindowsArtifacts,
   prepareWindowsArtifacts,
   publishWindowsRelease,
@@ -44,6 +49,197 @@ describe("release mode defaults", () => {
     expect(parseReleaseOptions([]).values.mode).toBe("github");
     expect(parseReleaseOptions(["--mode", "local"]).values.mode).toBe("local");
     expect(parseReleaseOptions(["--mode", "auto"]).values.mode).toBe("auto");
+    expect(
+      parseReleaseOptions([
+        "--tag",
+        "v4.0.55-1",
+        "--notes-file",
+        "custom.md",
+        "--skip-ci-wait",
+        "--skip-verify",
+      ]).values,
+    ).toMatchObject({
+      tag: "v4.0.55-1",
+      "notes-file": "custom.md",
+      "skip-ci-wait": true,
+      "skip-verify": true,
+    });
+  });
+});
+
+describe("GitHub CLI proxy inheritance", () => {
+  it("inherits git http/https proxy when process proxy vars are unset", () => {
+    const readGitConfig = vi.fn((key) =>
+      key === "http.proxy" ? "http://127.0.0.1:7890" : "",
+    );
+    const resolved = buildGitHubCommandEnv({ PATH: "x" }, readGitConfig);
+    expect(resolved.HTTP_PROXY).toBe("http://127.0.0.1:7890");
+    expect(resolved.HTTPS_PROXY).toBe("http://127.0.0.1:7890");
+  });
+
+  it("preserves explicit proxy env vars and skips lookup in GitHub Actions", () => {
+    const readGitConfig = vi.fn(() => "http://127.0.0.1:7890");
+    const explicit = buildGitHubCommandEnv(
+      { HTTP_PROXY: "http://custom:8080", HTTPS_PROXY: "http://custom:8443" },
+      readGitConfig,
+    );
+    expect(explicit.HTTP_PROXY).toBe("http://custom:8080");
+    expect(explicit.HTTPS_PROXY).toBe("http://custom:8443");
+    expect(readGitConfig).not.toHaveBeenCalled();
+
+    const inActions = buildGitHubCommandEnv(
+      { GITHUB_ACTIONS: "true" },
+      readGitConfig,
+    );
+    expect(inActions.HTTPS_PROXY).toBeUndefined();
+    expect(readGitConfig).not.toHaveBeenCalled();
+  });
+});
+
+describe("race-free pre-tag release orchestration", () => {
+  const head = "a".repeat(40);
+  const info = {
+    version: "4.0.55-1",
+    tag: "v4.0.55-1",
+    upstreamVersion: "4.0.54",
+    prerelease: true,
+  };
+
+  it("requires a non-empty release notes file before creating a draft or pushing a tag", () => {
+    const root = mkdtempSync(path.join(os.tmpdir(), "cc-switch-release-test-"));
+    temporaryRoots.add(root);
+    expect(() => resolveReleaseNotes(root, "v4.0.55-1")).toThrow(/找不到发布说明/);
+    const notesPath = path.join(root, "release", "v4.0.55-1", "release-notes.md");
+    mkdirSync(path.dirname(notesPath), { recursive: true });
+    writeFileSync(notesPath, "   \n");
+    expect(() => resolveReleaseNotes(root, "v4.0.55-1")).toThrow(/不能为空/);
+    writeFileSync(notesPath, "## 更新内容\n- 测试条目\n");
+    expect(resolveReleaseNotes(root, "v4.0.55-1").body).toBe(
+      "## 更新内容\n- 测试条目",
+    );
+  });
+
+  it("waits for ci.yml to pass and aborts immediately on failure without creating a tag", async () => {
+    const pause = vi.fn().mockResolvedValue();
+    const passingGithub = {
+      base: "repos/cloud-wyf/cc-switch",
+      request: vi
+        .fn()
+        .mockReturnValueOnce({
+          workflow_runs: [
+            { status: "in_progress", conclusion: null, html_url: "https://ci/1" },
+          ],
+        })
+        .mockReturnValueOnce({
+          workflow_runs: [
+            { status: "completed", conclusion: "success", html_url: "https://ci/1" },
+          ],
+        }),
+    };
+    const passed = await waitForCiRun({
+      github: passingGithub,
+      head,
+      pause,
+      now: () => 0,
+      log: vi.fn(),
+    });
+    expect(passed.conclusion).toBe("success");
+    expect(pause).toHaveBeenCalledOnce();
+
+    const failingGithub = {
+      base: "repos/cloud-wyf/cc-switch",
+      request: vi.fn().mockReturnValue({
+        workflow_runs: [
+          { status: "completed", conclusion: "failure", html_url: "https://ci/2" },
+        ],
+      }),
+    };
+    await expect(
+      waitForCiRun({
+        github: failingGithub,
+        head,
+        pause,
+        now: () => 0,
+        log: vi.fn(),
+      }),
+    ).rejects.toThrow(/CI 未通过/);
+  });
+
+  it("creates or updates the bound draft release before any tag is pushed", () => {
+    let current = null;
+    const github = {
+      base: "repos/cloud-wyf/cc-switch",
+      findRelease: vi.fn(() => current),
+      request: vi.fn((endpoint, { method, body }) => {
+        if (method === "POST") {
+          current = { id: 99, ...body, assets: [] };
+          return current;
+        }
+        if (method === "PATCH") {
+          current = { ...current, ...body };
+          return current;
+        }
+        throw new Error(`unexpected ${method} ${endpoint}`);
+      }),
+    };
+
+    const created = ensureDraftRelease({
+      github,
+      info,
+      head,
+      notesBody: "第一版说明",
+      log: vi.fn(),
+    });
+    expect(created.action).toBe("created");
+    expect(created.release.draft).toBe(true);
+    expect(created.release.target_commitish).toBe(head);
+    expect(created.release.body).toBe("第一版说明");
+
+    const reused = ensureDraftRelease({
+      github,
+      info,
+      head,
+      notesBody: "第一版说明",
+      log: vi.fn(),
+    });
+    expect(reused.action).toBe("reused");
+
+    const updated = ensureDraftRelease({
+      github,
+      info,
+      head,
+      notesBody: "更新后的中文说明",
+      log: vi.fn(),
+    });
+    expect(updated.action).toBe("updated");
+    expect(updated.release.body).toBe("更新后的中文说明");
+  });
+
+  it("creates and pushes an annotated tag idempotently and refuses moving an existing tag", () => {
+    let remoteCommit = null;
+    const github = {
+      tagCommit: vi.fn(() => remoteCommit),
+    };
+    const commands = [];
+    const runGit = vi.fn((args) => {
+      commands.push(args);
+      if (args[0] === "rev-parse") throw new Error("missing local tag");
+      if (args[0] === "push") remoteCommit = head;
+      return "";
+    });
+
+    const pushed = ensureRemoteTag({ github, info, head, runGit, log: vi.fn() });
+    expect(pushed).toEqual({ created: true, pushed: true, commit: head });
+    expect(commands[1].slice(0, 3)).toEqual(["tag", "-a", info.tag]);
+    expect(commands[2]).toEqual(["push", "origin", `refs/tags/${info.tag}`]);
+
+    const second = ensureRemoteTag({ github, info, head, runGit, log: vi.fn() });
+    expect(second).toEqual({ created: false, pushed: false, commit: head });
+
+    remoteCommit = "b".repeat(40);
+    expect(() =>
+      ensureRemoteTag({ github, info, head, runGit, log: vi.fn() }),
+    ).toThrow(/不得移动已有 Tag/);
   });
 });
 

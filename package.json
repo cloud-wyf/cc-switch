@@ -22,9 +22,11 @@
     "release:github": "node scripts/release.mjs --mode github",
     "release:local": "node scripts/release.mjs --mode local",
     "release:check": "node scripts/release.mjs --dry-run",
+    "release:verify": "node scripts/verify-release.mjs",
     "git:setup": "node scripts/setup-git-sync.mjs",
     "sync:preflight": "node scripts/upstream-sync.mjs",
-    "sync:conflicts": "node scripts/upstream-sync.mjs --conflicts"
+    "sync:conflicts": "node scripts/upstream-sync.mjs --conflicts",
+    "sync:readme": "node scripts/upstream-sync.mjs --sync-readme"
   },
   "keywords": [],
   "license": "MIT",
