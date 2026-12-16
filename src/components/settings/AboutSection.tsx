@@ -64,12 +64,15 @@ export function AboutSection({
     checkUpdate,
     resetDismiss,
     isChecking,
+    checkingSource,
     autoUpdateSupported,
     autoUpdateDownloading,
     readyUpdate,
     refreshAutoUpdate,
     startAutoDownload,
   } = useUpdate();
+  const isCheckingApp =
+    checkingSource !== undefined ? checkingSource === "app" : isChecking;
 
   const handleAutoUpdateChange = useCallback(
     async (enabled: boolean) => {
@@ -164,7 +167,7 @@ export function AboutSection({
     }
 
     try {
-      const available = await checkUpdate();
+      const available = await checkUpdate("app");
       if (!available) {
         toast.success(t("settings.upToDate"), { closeButton: true });
       }
@@ -233,7 +236,7 @@ export function AboutSection({
                 version: updateInfo?.availableVersion ?? "",
               })}
             </>
-          ) : isChecking ? (
+          ) : isCheckingApp ? (
             <>
               <RefreshCw className="h-3.5 w-3.5 animate-spin" />
               {t("settings.checking")}
@@ -248,7 +251,6 @@ export function AboutSection({
       </div>
 
       <GitHubUpdateTokenSettings />
-      <UpstreamUpdateSection />
 
       {hasUpdate && updateInfo && (
         <div className="space-y-1 px-5 py-4 text-body">
@@ -337,6 +339,8 @@ export function AboutSection({
           {t("tutorial.open")}
         </Button>
       </div>
+
+      <UpstreamUpdateSection />
 
       <WhatsNewDialog
         open={whatsNewOpen}

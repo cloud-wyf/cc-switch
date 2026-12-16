@@ -1336,7 +1336,7 @@ describe("ProviderList Component", () => {
     );
 
     // 读到 Pi 当前配置之前不能改
-    const enable = await screen.findByTestId("add-inactive-pi");
+    const enable = await screen.findByTestId("enable-inactive-pi");
     await waitFor(() => expect(enable).toBeEnabled());
     fireEvent.click(enable);
     expect(onSwitch).toHaveBeenCalledWith(provider);
@@ -1380,7 +1380,7 @@ describe("ProviderList Component", () => {
         .at(-1);
       expect(latestCardProps).toMatchObject({
         isCurrent: false,
-        presentation: { buttons: [{ key: "add" }] },
+        presentation: { buttons: [{ key: "enable" }] },
       });
       expect(latestCardProps.presentation.deleteDisabledReason).toBe(
         "pi.current.stateUnavailableHint",

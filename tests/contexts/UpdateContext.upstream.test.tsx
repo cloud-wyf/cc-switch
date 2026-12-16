@@ -99,4 +99,34 @@ describe("upstream update state", () => {
     });
     expect(context.hasUpstreamUpdate).toBe(false);
   });
+
+  it("tracks checkingSource per trigger and clears it after check completes", async () => {
+    let resolveCheck!: (value: { status: "up-to-date" }) => void;
+    mocks.checkForUpdate.mockImplementation(
+      () =>
+        new Promise((resolve) => {
+          resolveCheck = resolve;
+        }),
+    );
+    render(
+      <UpdateProvider>
+        <Probe />
+      </UpdateProvider>,
+    );
+    await waitFor(() => expect(context.upstreamStatus).not.toBeNull());
+
+    let pendingPromise!: Promise<boolean>;
+    act(() => {
+      pendingPromise = context.checkUpdate("upstream");
+    });
+    expect(context.isChecking).toBe(true);
+    expect(context.checkingSource).toBe("upstream");
+
+    await act(async () => {
+      resolveCheck({ status: "up-to-date" });
+      await pendingPromise;
+    });
+    expect(context.isChecking).toBe(false);
+    expect(context.checkingSource).toBeNull();
+  });
 });

@@ -1,9 +1,11 @@
 import { useSyncExternalStore } from "react";
 import { settingsApi } from "@/lib/api";
 import type {
+  InstallMethod,
   ToolLifecycleProgress,
   ToolNetworkMode,
   ToolUninstallPlan,
+  ToolUpdatePlan,
 } from "@/lib/api/settings";
 import type {
   ToolLifecycleAction,
@@ -95,14 +97,24 @@ export async function runToolExecution(
   tool: ToolName,
   action: ToolLifecycleAction,
   wslOverrides: Record<string, WslShellPreference>,
-  uninstallPlan?: ToolUninstallPlan,
+  options?: {
+    uninstallPlan?: ToolUninstallPlan;
+    confirmedUpdate?: string;
+    installMethod?: InstallMethod;
+    updatePlan?: ToolUpdatePlan;
+  },
 ) {
   let receiveProgress = true;
   updateToolProgress(tool, "queued");
   try {
     await settingsApi.runToolLifecycleAction([tool], action, wslOverrides, {
       networkMode: state.progress[tool]?.networkMode ?? "app",
-      uninstallPlan,
+      ...(options?.uninstallPlan && { uninstallPlan: options.uninstallPlan }),
+      ...(options?.confirmedUpdate && {
+        confirmedUpdate: options.confirmedUpdate,
+      }),
+      ...(options?.installMethod && { installMethod: options.installMethod }),
+      ...(options?.updatePlan && { updatePlan: options.updatePlan }),
       onProgress: (event) => {
         if (receiveProgress)
           updateToolProgress(tool, event.stage, event.output);

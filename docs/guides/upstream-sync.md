@@ -170,7 +170,7 @@ Windows 符号链接测试需要相应权限。若在创建测试链接时返回
 
 每次同步在本指南末尾记录：同步前提交、目标 Tag/SHA、纳入的关键修复、按自用要求未引入的上游内容、版本与验证结果。
 
-完成源码同步后，同时更新 `src-tauri/upstream-version.json` 的 `version` 与固定上游 `commit`。它记录已同步的上游基线，独立于自用发布版本号；只检查或获取上游时不得更新。当前基线为已合入的 `v4.0.54` / `89ba960397b01acb848b6727bc355e8a015c27a0`。
+完成源码同步后，同时更新 `src-tauri/upstream-version.json` 的 `version` 与固定上游 `commit`。它记录已同步的上游基线，独立于自用发布版本号；只检查或获取上游时不得更新。当前基线为已合入的 `v4.0.56` / `9b6e62e8c4303783a14e6961db6cb5cda53471d7`。
 
 应用每次检查自身更新时也检查上游稳定版发布，两边互不影响。设置 → 关于列出高于该基线的所有稳定版完整发布说明，并提醒评估拉取源码；不会自动合并源码或安装上游程序。
 
@@ -342,4 +342,13 @@ Windows 符号链接测试需要相应权限。若在创建测试链接时返回
 - 保留自用更新源 `cloud-wyf/cc-switch`、签名公钥、应用标识、Windows x64 CI 与发布流程、个人 README（同步 `README_UPSTREAM.md`）、未恢复 `.github/workflows/labeler.yml` 与产品推广入口；保留供应商代理脚本（适配 `update_provider` 的 `AppHandle<R>` 泛型）、详细请求日志、共享路由生命周期、数据库 v19–v33 迁移历史及开机自启回滚保护。
 - Antigravity 自用供应商/模型级非流式请求（`streamOff`）与上游 `upstreamStreamMode` 正交共存；修复 `codex_direct` 切换清理 `outgoing_managed` 误删 `model_providers.*` 叶子键导致与上游保留用户路由表逻辑冲突的问题；为 `copilot_config` 启动测试补齐 `#[serial]` 与 `TestHome` 隔离，为 `proxy::server::tests` 客户端加 `.no_proxy()` 消除并发 `HTTP_PROXY` 串扰。
 - 最终全量本地门禁 `pnpm ci:local` 全部 8 项零失败通过：版本校验、`pnpm typecheck`、全量 `pnpm format:check`、前端 410 个测试文件共 4,833 项测试、renderer 生产构建、`cargo fmt --check`、Windows x64 `cargo clippy --locked --jobs 1 -- -D warnings`、Windows x64 后端库测试 5,695 项通过（16 项按既有规则忽略）与集成测试 250 项通过（1 项按既有 Windows 符号链接规则忽略），合计 5,945 项后端测试通过。验证日志位于 `release/v4.0.55-1/validation/ci-local-final.log`。
+
+### 2026-12-16：同步 v4.0.56 稳定版并准备发布 v4.0.57-1
+
+- 同步前自用提交：`f3a9f1f54bbcfcecda89e7089a66cfa3cac1d083`（含工程化发布与同步脚本优化）；上游 Tag：`v4.0.56`，固定提交：`9b6e62e8c4303783a14e6961db6cb5cda53471d7`（未纳入其后尚未发布的 `upstream/main` 提交 `b19e77be5`）；共同基线：`89ba960397b01acb848b6727bc355e8a015c27a0`。共纳入 69 个上游提交，20 个冲突文件逐项处理完毕。
+- 四处应用版本统一为自用预发布修订号 `4.0.57-1`，`src-tauri/upstream-version.json` 同步更新为 `4.0.56` / `9b6e62e8c4303783a14e6961db6cb5cda53471d7`；`src-tauri/Cargo.toml` 与 `Cargo.lock` 吸收上游 macOS 条件依赖 `plist = "1"` 并调整应用包版本，`README_UPSTREAM.md` 通过 `pnpm sync:readme` 原字节同步。
+- 纳入上游 v4.0.55–v4.0.56 更新：应用页多安装通道与多副本识别/切换/升级/卸载、供应商表单全量标红校验与统一上下文配置、授权中心应用隐藏与排序、会话页 Markdown 复制/导出跟随当前视图、Antigravity Unified Google Session、Codex 音频附件与跨应用托盘额度、DeepSeek 2xx 错误准确归类、MiniMax Token Plan 与 payg 拆分（同步更新自用金标快照 `DeepSeek-Flash`）以及设置自动保存串行化。
+- 同步修复关于页两项自用体验问题：将「上游源码更新」移至关于页卡片最底部，并将当前项目与上游源码两处「检查更新」按钮的加载态独立区分（`checkingSource`），点击下方按钮不再让上方按钮转圈。
+- 保留自用更新源 `cloud-wyf/cc-switch`、签名公钥、应用标识、Windows x64 CI 与发布流程、个人 README、未恢复产品推广入口；将上游多通道安装/升级接入自用网络模式与实时进度通道；保留代理脚本、详细请求日志、共享路由生命周期、数据库 v19–v33 迁移历史及开机自启先注册后落盘与失败回滚保护（修正首次自动保存优先读取实时查询缓存）。
+- 本机门禁全量通过：版本校验、`pnpm typecheck`、全量 `pnpm format:check`、前端 422 个测试文件共 5,117 项测试、renderer 生产构建、`cargo fmt --check`、Windows x64 `cargo clippy --locked --jobs 1 -- -D warnings`、Windows x64 后端库测试 5,786 项通过（16 项按既有规则忽略）与集成测试 250 项通过（1 项按既有 Windows 符号链接规则忽略），合计 6,036 项后端测试通过。验证日志位于 `release/v4.0.57-1/validation/`。
 

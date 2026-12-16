@@ -20,11 +20,14 @@ import { settingsApi } from "../lib/api/settings";
 import { extractErrorMessage } from "../utils/errorUtils";
 import { notifyBackgroundTaskFailed } from "../lib/backgroundTaskNotice";
 
+export type UpdateCheckSource = "app" | "upstream";
+
 interface UpdateContextValue {
   // 更新状态
   hasUpdate: boolean;
   updateInfo: UpdateInfo | null;
   isChecking: boolean;
+  checkingSource: UpdateCheckSource | null;
   error: string | null;
   upstreamStatus: UpstreamStatus | null;
   hasUpstreamUpdate: boolean;
@@ -34,7 +37,7 @@ interface UpdateContextValue {
   dismissUpdate: () => void;
 
   // 操作方法
-  checkUpdate: () => Promise<boolean>;
+  checkUpdate: (source?: UpdateCheckSource) => Promise<boolean>;
   resetDismiss: () => void;
 
   // 自动更新（下载状态在后端，主窗口重建后从后端取回）
@@ -60,6 +63,8 @@ export function UpdateProvider({ children }: { children: React.ReactNode }) {
   const [hasUpdate, setHasUpdate] = useState(false);
   const [updateInfo, setUpdateInfo] = useState<UpdateInfo | null>(null);
   const [isChecking, setIsChecking] = useState(false);
+  const [checkingSource, setCheckingSource] =
+    useState<UpdateCheckSource | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [upstreamStatus, setUpstreamStatus] = useState<UpstreamStatus | null>(
     null,
@@ -169,10 +174,11 @@ export function UpdateProvider({ children }: { children: React.ReactNode }) {
 
   const isCheckingRef = useRef(false);
 
-  const checkUpdate = useCallback(async () => {
+  const checkUpdate = useCallback(async (source: UpdateCheckSource = "app") => {
     if (isCheckingRef.current) return false;
     isCheckingRef.current = true;
     setIsChecking(true);
+    setCheckingSource(source);
     setError(null);
 
     try {
@@ -201,6 +207,7 @@ export function UpdateProvider({ children }: { children: React.ReactNode }) {
       throw err; // 抛出错误让调用方处理
     } finally {
       setIsChecking(false);
+      setCheckingSource(null);
       isCheckingRef.current = false;
     }
   }, []);
@@ -291,6 +298,7 @@ export function UpdateProvider({ children }: { children: React.ReactNode }) {
     hasUpdate: hasUpdate || !!readyUpdate,
     updateInfo: effectiveUpdateInfo,
     isChecking,
+    checkingSource,
     error,
     upstreamStatus,
     hasUpstreamUpdate: !!upstreamStatus?.releases.length,

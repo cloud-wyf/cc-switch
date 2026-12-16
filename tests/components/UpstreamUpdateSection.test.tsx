@@ -7,6 +7,7 @@ const state = vi.hoisted(() => ({
   upstreamStatus: null as UpstreamStatus | null,
   checkUpdate: vi.fn(),
   isChecking: false,
+  checkingSource: null as "app" | "upstream" | null,
 }));
 vi.mock("@/contexts/UpdateContext", () => ({ useUpdate: () => state }));
 vi.mock("@/components/sessions/reader/SessionMarkdown", () => ({
@@ -31,6 +32,8 @@ beforeEach(() => {
       },
     ],
   };
+  state.isChecking = false;
+  state.checkingSource = null;
   state.checkUpdate.mockReset().mockResolvedValue(false);
 });
 
@@ -56,6 +59,27 @@ describe("upstream release notes", () => {
     fireEvent.click(
       screen.getByRole("button", { name: "settings.checkForUpdates" }),
     );
-    await waitFor(() => expect(state.checkUpdate).toHaveBeenCalledTimes(1));
+    await waitFor(() =>
+      expect(state.checkUpdate).toHaveBeenCalledWith("upstream"),
+    );
+  });
+
+  it("shows checking spinner only when upstream check is active", () => {
+    state.isChecking = true;
+    state.checkingSource = "app";
+    const { rerender } = render(<UpstreamUpdateSection />);
+    const idleBtn = screen.getByRole("button", {
+      name: "settings.checkForUpdates",
+    });
+    expect(idleBtn).toBeDisabled();
+    expect(idleBtn.querySelector(".animate-spin")).toBeNull();
+
+    state.checkingSource = "upstream";
+    rerender(<UpstreamUpdateSection />);
+    const spinningBtn = screen.getByRole("button", {
+      name: "settings.checking",
+    });
+    expect(spinningBtn).toBeDisabled();
+    expect(spinningBtn.querySelector(".animate-spin")).not.toBeNull();
   });
 });

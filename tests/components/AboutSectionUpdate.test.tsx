@@ -10,6 +10,17 @@ const updateState = vi.hoisted(() => ({
   checkUpdate: vi.fn(),
   resetDismiss: vi.fn(),
   isChecking: false,
+  checkingSource: null as "app" | "upstream" | null,
+  upstreamStatus: null as {
+    currentVersion: string;
+    checked: boolean;
+    error: string | null;
+    releases: Array<{
+      version: string;
+      notes: string;
+      publishedAt: string | null;
+    }>;
+  } | null,
 }));
 
 vi.mock("@/contexts/UpdateContext", () => ({ useUpdate: () => updateState }));
@@ -31,6 +42,9 @@ vi.mock("sonner", () => ({ toast: { error: vi.fn(), success: vi.fn() } }));
 
 beforeEach(() => {
   updateState.hasUpdate = true;
+  updateState.isChecking = false;
+  updateState.checkingSource = null;
+  updateState.upstreamStatus = null;
   updateState.checkUpdate.mockReset().mockResolvedValue(false);
   vi.mocked(settingsApi.openPortableUpdateDownload)
     .mockReset()
@@ -91,5 +105,84 @@ describe("AboutSection application updates", () => {
     await waitFor(() =>
       expect(settingsApi.checkUpdates).toHaveBeenCalledWith("3.20.2-1"),
     );
+  });
+
+  it("renders upstream updates at the end of the About card after auto-update and action links", () => {
+    updateState.hasUpdate = false;
+    updateState.upstreamStatus = {
+      currentVersion: "4.0.56",
+      checked: true,
+      error: null,
+      releases: [],
+    };
+    render(
+      <AboutSection isPortable={false} onAutoSave={vi.fn(async () => true)} />,
+    );
+    const autoUpdateToggle = screen.getByRole("switch", {
+      name: "autoUpdate.toggle",
+    });
+    const releaseNotesButton = screen.getByRole("button", {
+      name: "settings.releaseNotes",
+    });
+    const upstreamTitle = screen.getByText("upstreamUpdate.title");
+    expect(
+      autoUpdateToggle.compareDocumentPosition(upstreamTitle) &
+        Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+    expect(
+      releaseNotesButton.compareDocumentPosition(upstreamTitle) &
+        Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+  });
+
+  it("shows the spinning checking state only on the button that triggered the check", () => {
+    updateState.hasUpdate = false;
+    updateState.isChecking = true;
+    updateState.checkingSource = "upstream";
+    updateState.upstreamStatus = {
+      currentVersion: "4.0.56",
+      checked: true,
+      error: null,
+      releases: [],
+    };
+    const { rerender } = render(<AboutSection isPortable={false} />);
+
+    const appButtonWhenUpstreamChecks = screen.getByRole("button", {
+      name: "settings.checkForUpdates",
+    });
+    const upstreamButtonWhenUpstreamChecks = screen.getByRole("button", {
+      name: "settings.checking",
+    });
+    expect(
+      appButtonWhenUpstreamChecks.querySelector(".animate-spin"),
+    ).toBeNull();
+    expect(
+      upstreamButtonWhenUpstreamChecks.querySelector(".animate-spin"),
+    ).not.toBeNull();
+    expect(
+      appButtonWhenUpstreamChecks.compareDocumentPosition(
+        upstreamButtonWhenUpstreamChecks,
+      ) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+
+    updateState.checkingSource = "app";
+    rerender(<AboutSection isPortable={false} />);
+    const appButtonWhenAppChecks = screen.getByRole("button", {
+      name: "settings.checking",
+    });
+    const upstreamButtonWhenAppChecks = screen.getByRole("button", {
+      name: "settings.checkForUpdates",
+    });
+    expect(
+      appButtonWhenAppChecks.querySelector(".animate-spin"),
+    ).not.toBeNull();
+    expect(
+      upstreamButtonWhenAppChecks.querySelector(".animate-spin"),
+    ).toBeNull();
+    expect(
+      appButtonWhenAppChecks.compareDocumentPosition(
+        upstreamButtonWhenAppChecks,
+      ) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
   });
 });

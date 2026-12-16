@@ -768,7 +768,7 @@ dependencies = [
 
 [[package]]
 name = "cc-switch"
-version = "4.0.55-1"
+version = "4.0.57-1"
 dependencies = [
  "aho-corasick",
  "anyhow",
@@ -805,6 +805,7 @@ dependencies = [
  "objc2-app-kit 0.3.2",
  "objc2-foundation 0.3.2",
  "once_cell",
+ "plist",
  "png 0.18.1",
  "process-wrap",
  "prost",

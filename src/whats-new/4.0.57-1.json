@@ -1,0 +1,26 @@
+{
+  "version": "4.0.57-1",
+  "items": [
+    {
+      "type": "improve",
+      "zh": "同步上游 v4.0.55–v4.0.56，保留自用代理脚本与详细日志",
+      "zh-TW": "同步上游 v4.0.55–v4.0.56，保留自用代理腳本與詳細日誌",
+      "en": "Synced upstream v4.0.55–v4.0.56 while keeping personal proxy scripts and logs",
+      "ja": "上流 v4.0.55〜v4.0.56 を統合し、独自スクリプトと詳細ログを維持"
+    },
+    {
+      "type": "improve",
+      "zh": "多通道 CLI 安装升级接入实时进度与网络模式，发版核验脚本化",
+      "zh-TW": "多通道 CLI 安裝升級接入即時進度與網路模式，發版核驗腳本化",
+      "en": "Multi-channel CLI updates stream progress with network modes; scripted release verify",
+      "ja": "複数チャネルの CLI 管理に進捗とネットワーク設定を統合、リリース検証を自動化"
+    },
+    {
+      "type": "fix",
+      "zh": "关于页上游源码更新移至底部，并分离两处检查更新的加载状态",
+      "zh-TW": "關於頁上游原始碼更新移至底部，並分離兩處檢查更新的載入狀態",
+      "en": "Moved upstream source updates to the bottom of About with separate check spinners",
+      "ja": "「概要」の上流更新を末尾へ移動し、2 つの更新確認ボタンの読込表示を分離"
+    }
+  ]
+}

@@ -1,5 +1,6 @@
 import { useTranslation } from "react-i18next";
 import { invoke } from "@tauri-apps/api/core";
+import { RefreshCw } from "lucide-react";
 import { useUpdate } from "@/contexts/UpdateContext";
 import { Button } from "@/components/ui/button";
 import { SessionMarkdown } from "@/components/sessions/reader/SessionMarkdown";
@@ -8,8 +9,10 @@ import { extractErrorMessage } from "@/utils/errorUtils";
 
 export function UpstreamUpdateSection() {
   const { t } = useTranslation();
-  const { upstreamStatus, checkUpdate, isChecking } = useUpdate();
+  const { upstreamStatus, checkUpdate, isChecking, checkingSource } =
+    useUpdate();
   if (!upstreamStatus) return null;
+  const isCheckingUpstream = checkingSource === "upstream";
   const { currentVersion, releases, error, checked } = upstreamStatus;
   const latest = releases[0]?.version;
   return (
@@ -34,11 +37,12 @@ export function UpstreamUpdateSection() {
           </p>
         </div>
         <Button
+          type="button"
           variant="neutral"
           size="compact"
           disabled={isChecking}
           onClick={() => {
-            void checkUpdate().catch((err) =>
+            void checkUpdate("upstream").catch((err) =>
               toast.error(t("settings.checkUpdateFailed"), {
                 description: extractErrorMessage(err),
                 closeButton: true,
@@ -46,7 +50,17 @@ export function UpstreamUpdateSection() {
             );
           }}
         >
-          {t("settings.checkForUpdates")}
+          {isCheckingUpstream ? (
+            <>
+              <RefreshCw className="h-3.5 w-3.5 animate-spin" />
+              {t("settings.checking")}
+            </>
+          ) : (
+            <>
+              <RefreshCw className="h-3.5 w-3.5" />
+              {t("settings.checkForUpdates")}
+            </>
+          )}
         </Button>
       </div>
       {error && (
