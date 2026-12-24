@@ -170,7 +170,7 @@ Windows 符号链接测试需要相应权限。若在创建测试链接时返回
 
 每次同步在本指南末尾记录：同步前提交、目标 Tag/SHA、纳入的关键修复、按自用要求未引入的上游内容、版本与验证结果。
 
-完成源码同步后，同时更新 `src-tauri/upstream-version.json` 的 `version` 与固定上游 `commit`。它记录已同步的上游基线，独立于自用发布版本号；只检查或获取上游时不得更新。当前基线为已合入的 `v4.0.56` / `9b6e62e8c4303783a14e6961db6cb5cda53471d7`。
+完成源码同步后，同时更新 `src-tauri/upstream-version.json` 的 `version` 与固定上游 `commit`。它记录已同步的上游基线，独立于自用发布版本号；只检查或获取上游时不得更新。当前基线为已合入的 `v4.0.61` / `2773c2fee01245384f3eafdd8cf0339f2baf7248`。
 
 应用每次检查自身更新时也检查上游稳定版发布，两边互不影响。设置 → 关于列出高于该基线的所有稳定版完整发布说明，并提醒评估拉取源码；不会自动合并源码或安装上游程序。
 
@@ -351,4 +351,12 @@ Windows 符号链接测试需要相应权限。若在创建测试链接时返回
 - 同步修复关于页两项自用体验问题：将「上游源码更新」移至关于页卡片最底部，并将当前项目与上游源码两处「检查更新」按钮的加载态独立区分（`checkingSource`），点击下方按钮不再让上方按钮转圈。
 - 保留自用更新源 `cloud-wyf/cc-switch`、签名公钥、应用标识、Windows x64 CI 与发布流程、个人 README、未恢复产品推广入口；将上游多通道安装/升级接入自用网络模式与实时进度通道；保留代理脚本、详细请求日志、共享路由生命周期、数据库 v19–v33 迁移历史及开机自启先注册后落盘与失败回滚保护（修正首次自动保存优先读取实时查询缓存）。
 - 本机门禁全量通过：版本校验、`pnpm typecheck`、全量 `pnpm format:check`、前端 422 个测试文件共 5,117 项测试、renderer 生产构建、`cargo fmt --check`、Windows x64 `cargo clippy --locked --jobs 1 -- -D warnings`、Windows x64 后端库测试 5,786 项通过（16 项按既有规则忽略）与集成测试 250 项通过（1 项按既有 Windows 符号链接规则忽略），合计 6,036 项后端测试通过。验证日志位于 `release/v4.0.57-1/validation/`。
+
+### 2026-12-24：同步 v4.0.61 稳定版并发布 v4.0.62-1
+
+- 同步前自用提交：`bb1d6de6eefcbc8fc3407410f201e33fcf064ccd`（`v4.0.57-2`）；上游最新稳定 Release：`v4.0.61`，固定提交：`2773c2fee01245384f3eafdd8cf0339f2baf7248`（与同步时的 `upstream/main` 一致）；共同基线：`9b6e62e8c4303783a14e6961db6cb5cda53471d7`（`v4.0.56`）。共纳入 141 个上游提交，25 个冲突文件逐项处理完毕。
+- 四处应用版本统一为自用预发布修订号 `4.0.62-1`，`src-tauri/upstream-version.json` 同步更新为 `4.0.61` / `2773c2fee01245384f3eafdd8cf0339f2baf7248`；`src-tauri/Cargo.toml` 吸收上游 `windows-sys` 与 `objc2-app-kit` 新增 features，`Cargo.lock` 无第三方依赖增删仅调整应用包版本，`README_UPSTREAM.md` 通过 `pnpm sync:readme` 原字节同步。
+- 纳入上游 v4.0.57–v4.0.61 更新：Claude Code 聚合分档模型、Codex / Grok Build 接入 Gemini Native 协议、发往 ChatGPT 官方后端的 zstd 请求体压缩、Codex/Claude/Antigravity 桌面版一键重启、modelinfo.dev 模型定价源与 DeepSeek 峰谷计价、请求日志思考强度与 Codex Fast/长上下文标识、额度消耗快慢开关与真实计费周期、DeepSeek Harness Desktop 与 OpenCode Desktop 识别保护、Scoop 全局更新权限与 Codex 平台包预检、OpenClaw 新版 SQLite 会话及 CSP `blob:` 图片放行，以及 GLM-5.4 / Step 5 / Qwen4 Max / GPT-6.3 Astra / Kimi K3.1 Pro 等保留预设升级。
+- 将上游 ChatGPT zstd 请求体压缩及会话级降级重试接入自用 `UpstreamTransport`，同时兼容普通转发、代理脚本 `next()` 与独立 `proxy-events.db` 详细日志；在 `proxy::error_mapper` 补齐 `ProxyError::ScriptError => 502` 穷尽映射；保留自用更新源 `cloud-wyf/cc-switch`、拆分后的项目/上游更新检查、签名公钥、应用标识、Windows x64 CI 与发布流程、Antigravity `streamOff` 开关、CLI 网络模式与实时进度通道、数据库 v19–v33 迁移历史及自用预设白名单（未恢复 `.github/labeler.yml` 与推广预设，相关表单测试改用独立测试 fixture 并更新 GLM-5.4 金标快照）。
+- 本机门禁全量通过：版本校验、`pnpm typecheck`、全量 `pnpm format:check`、前端 437 个测试文件共 5,375 项测试（含补齐修复后的 5 个文件 128 项及不变量/摘要/README 一致性测试）、renderer 生产构建、`cargo fmt --check`、Windows x64 `cargo clippy --locked --jobs 1 -- -D warnings`、Windows x64 后端库测试 6,063 项通过（16 项按既有规则忽略）与集成测试 253 项通过（1 项按既有 Windows 符号链接规则忽略），合计 6,316 项后端测试零失败通过。验证日志位于 `release/v4.0.62-1/validation/`。
 

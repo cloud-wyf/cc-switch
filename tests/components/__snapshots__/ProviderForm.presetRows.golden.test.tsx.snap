@@ -119,10 +119,10 @@ exports[`ProviderForm 预设新增行金标 > claude > Zhipu GLM 1`] = `
       "env": {
         "ANTHROPIC_AUTH_TOKEN": "sk-golden-test",
         "ANTHROPIC_BASE_URL": "https://open.bigmodel.cn/api/anthropic",
-        "ANTHROPIC_DEFAULT_HAIKU_MODEL": "glm-5.3[1m]",
-        "ANTHROPIC_DEFAULT_OPUS_MODEL": "glm-5.3[1m]",
-        "ANTHROPIC_DEFAULT_SONNET_MODEL": "glm-5.3[1m]",
-        "ANTHROPIC_MODEL": "glm-5.3[1m]",
+        "ANTHROPIC_DEFAULT_HAIKU_MODEL": "glm-5.3-flash[1m]",
+        "ANTHROPIC_DEFAULT_OPUS_MODEL": "glm-5.4[1m]",
+        "ANTHROPIC_DEFAULT_SONNET_MODEL": "glm-5.4[1m]",
+        "ANTHROPIC_MODEL": "glm-5.4[1m]",
         "CLAUDE_CODE_AUTO_MODE_SERVER": "0",
       },
     },
@@ -323,7 +323,7 @@ exports[`ProviderForm 预设新增行金标 > codex > Zhipu GLM 1`] = `
         "OPENAI_API_KEY": "sk-golden-test",
       },
       "config": "model_provider = "custom"
-model = "glm-5.3"
+model = "glm-5.4"
 model_reasoning_effort = "high"
 
 [model_providers.custom]
@@ -333,6 +333,22 @@ wire_api = "responses"
 requires_openai_auth = true",
       "modelCatalog": {
         "models": [
+          {
+            "contextWindow": 1048576,
+            "defaultReasoningLevel": "max",
+            "displayName": "GLM-5.4",
+            "inputModalities": [
+              "text",
+              "image",
+            ],
+            "model": "glm-5.4",
+            "reasoningLevels": [
+              "low",
+              "high",
+              "max",
+            ],
+            "supportsParallelToolCalls": true,
+          },
           {
             "contextWindow": 1048576,
             "defaultReasoningLevel": "max",

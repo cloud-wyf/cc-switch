@@ -1,0 +1,26 @@
+{
+  "version": "4.0.62-1",
+  "items": [
+    {
+      "type": "improve",
+      "zh": "同步上游 v4.0.57–v4.0.61，保留代理脚本、详细日志与自用更新源",
+      "zh-TW": "同步上游 v4.0.57–v4.0.61，保留代理腳本、詳細日誌與自用更新源",
+      "en": "Synced upstream v4.0.57–v4.0.61 while keeping proxy scripts, detailed logs and personal updater",
+      "ja": "上流 v4.0.57〜v4.0.61 を統合し、代理スクリプト・詳細ログ・独自更新源を維持"
+    },
+    {
+      "type": "new",
+      "zh": "支持 Claude 分档聚合、Codex 接 Gemini 与桌面一键重启",
+      "zh-TW": "支援 Claude 分檔聚合、Codex 接 Gemini 與桌面一鍵重啟",
+      "en": "Added Claude per-tier aggregation models, Codex Gemini Native protocol, and desktop app restart",
+      "ja": "Claude 集約の階層別モデル、Codex Gemini ネイティブ接続、デスクトップ再起動に対応"
+    },
+    {
+      "type": "improve",
+      "zh": "ChatGPT 大请求自动 zstd 压缩接入自用传输层，兼容代理脚本与详细日志",
+      "zh-TW": "ChatGPT 大請求自動 zstd 壓縮接入自用傳輸層，相容代理腳本與詳細日誌",
+      "en": "Integrated ChatGPT zstd request compression into the shared transport for scripts and event logs",
+      "ja": "ChatGPT 向けの zstd リクエスト圧縮を共通転送層に統合し、スクリプトとログに対応"
+    }
+  ]
+}

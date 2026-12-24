@@ -59,6 +59,21 @@ vi.mock("sonner", () => ({
   },
 }));
 
+vi.mock("@/config/personalProviderPresets", async (importOriginal) => {
+  const actual =
+    await importOriginal<typeof import("@/config/personalProviderPresets")>();
+  const { providerPresets: upstreamClaude } = await import(
+    "@/config/claudeProviderPresets"
+  );
+  const anthropicApiPreset = upstreamClaude.find(
+    (preset) => preset.name === "Anthropic API",
+  )!;
+  return {
+    ...actual,
+    providerPresets: [...actual.providerPresets, anthropicApiPreset],
+  };
+});
+
 vi.mock("@/components/JsonEditor", () => ({
   default: ({
     value,
@@ -313,6 +328,29 @@ async function submitPresetRow(appId: GoldenAppId, testCase: GoldenCase) {
 describe("ProviderForm 预设新增行金标", () => {
   beforeEach(() => {
     toastMocks.error.mockReset();
+  });
+
+  it("saves Anthropic API keys without OAuth or gateway defaults", async () => {
+    const { row } = await submitPresetRow("claude", {
+      preset: "Anthropic API",
+      fillApiKey: true,
+    });
+    expect(row).toMatchObject({
+      presetCategory: "cn_official",
+      meta: { apiKeyField: "ANTHROPIC_API_KEY" },
+    });
+    expect(row).not.toHaveProperty("meta.authBinding");
+    expect(row.settingsConfig).toEqual({
+      env: {
+        ANTHROPIC_BASE_URL: "https://api.anthropic.com",
+        ANTHROPIC_API_KEY: TEST_API_KEY,
+        ANTHROPIC_MODEL: "claude-opus-5-5",
+        ANTHROPIC_DEFAULT_HAIKU_MODEL: "claude-haiku-5-5",
+        ANTHROPIC_DEFAULT_SONNET_MODEL: "claude-sonnet-5-5",
+        ANTHROPIC_DEFAULT_OPUS_MODEL: "claude-opus-5-5",
+        ANTHROPIC_DEFAULT_FABLE_MODEL: "claude-fable-5-2",
+      },
+    });
   });
 
   describe.each<[GoldenAppId, GoldenCase[]]>([

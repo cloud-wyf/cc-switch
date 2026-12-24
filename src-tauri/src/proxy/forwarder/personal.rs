@@ -134,6 +134,9 @@ impl RequestForwarder {
             non_streaming_timeout: self.non_streaming_timeout,
             streaming_first_byte_timeout: self.streaming_first_byte_timeout,
             deadline,
+            compression_session_id: self
+                .session_client_provided
+                .then(|| self.session_id.clone()),
         };
         let request = UpstreamRequest {
             url: url.to_string(),

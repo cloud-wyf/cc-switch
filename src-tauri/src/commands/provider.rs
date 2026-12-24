@@ -48,9 +48,14 @@ pub async fn get_providers<R: tauri::Runtime>(
 ) -> Result<IndexMap<String, Provider>, String> {
     let app_type = AppType::from_str(&app)?;
     // 启动会话同步也使用同一个数据库连接，等待它的锁不能占住 UI 线程。
-    let (accounts, _) =
-        super::official_cards_sync::sync_saved_accounts(&app_handle, &state, &app_type, None)
-            .await?;
+    let (accounts, _) = super::official_cards_sync::sync_saved_accounts(
+        &app_handle,
+        &state,
+        &app_type,
+        None,
+        false,
+    )
+    .await?;
     run_db_task(&state, move |state| {
         use crate::services::provider::official_account_cards;
         let mut providers = ProviderService::list(state, app_type.clone())?;
@@ -99,7 +104,7 @@ pub async fn add_provider(
     mut provider: Provider,
     #[allow(non_snake_case)] addToLive: Option<bool>,
     #[allow(non_snake_case)] editorSave: Option<EditorSave>,
-) -> Result<bool, String> {
+) -> Result<crate::services::provider::ProviderMutationResult, String> {
     let app_type = AppType::from_str(&app)?;
     let add_to_live = addToLive.unwrap_or(true);
     crate::services::provider::proxy_script::prepare(&app_type, &mut provider);
@@ -112,7 +117,7 @@ pub async fn add_provider(
             .try_state::<AppState>()
             .ok_or_else(|| "应用状态不可用".to_string())?;
         if worker_app == AppType::Agy && add_to_live {
-            return agy_direct::save_from_editor(
+            return agy_direct::save_from_editor_with_outcome(
                 state.inner(),
                 &worker_handle.state::<AgyAccountState>().0,
                 provider,
@@ -120,7 +125,7 @@ pub async fn add_provider(
             )
             .map_err(|e| e.to_string());
         }
-        ProviderService::add_from_editor(
+        ProviderService::add_from_editor_with_outcome(
             state.inner(),
             worker_app,
             provider,
@@ -142,8 +147,8 @@ pub async fn update_provider<R: tauri::Runtime>(
     mut provider: Provider,
     #[allow(non_snake_case)] originalId: Option<String>,
     #[allow(non_snake_case)] editorSave: Option<EditorSave>,
-) -> Result<bool, String> {
-    let app_type = AppType::from_str(&app).map_err(|e| e.to_string())?;
+) -> Result<crate::services::provider::ProviderMutationResult, String> {
+    let app_type = AppType::from_str(&app)?;
     crate::services::provider::proxy_script::prepare(&app_type, &mut provider);
     crate::services::provider::proxy_script::validate(&app_type, &provider).await?;
     let id = provider.id.clone();
@@ -154,7 +159,7 @@ pub async fn update_provider<R: tauri::Runtime>(
             .try_state::<AppState>()
             .ok_or_else(|| "应用状态不可用".to_string())?;
         if worker_app == AppType::Agy && originalId.as_ref().is_none_or(|id| id == &provider.id) {
-            return agy_direct::save_from_editor(
+            return agy_direct::save_from_editor_with_outcome(
                 state.inner(),
                 &worker_handle.state::<AgyAccountState>().0,
                 provider,
@@ -162,7 +167,7 @@ pub async fn update_provider<R: tauri::Runtime>(
             )
             .map_err(|e| e.to_string());
         }
-        ProviderService::update_from_editor(
+        ProviderService::update_from_editor_with_outcome(
             state.inner(),
             worker_app,
             originalId.as_deref(),
@@ -219,10 +224,10 @@ pub async fn delete_provider(
     state: State<'_, AppState>,
     app: String,
     id: String,
-) -> Result<bool, String> {
+) -> Result<crate::services::provider::ProviderMutationResult, String> {
     let app_type = AppType::from_str(&app)?;
     run_db_task(&state, move |state| {
-        ProviderService::delete(state, app_type, &id).map(|()| true)
+        ProviderService::delete_with_outcome(state, app_type, &id)
     })
     .await
 }
@@ -760,6 +765,7 @@ async fn query_provider_usage_inner(
                 pace_window: Default::default(),
                 plan_name: Some(usage.copilot_plan),
                 remaining: Some(premium.remaining as f64),
+                remaining_kind: None,
                 total: Some(premium.entitlement as f64),
                 used: Some(used as f64),
                 unit: Some(COPILOT_UNIT_PREMIUM.to_string()),
@@ -862,6 +868,7 @@ async fn query_provider_usage_inner(
                     pace_window: tier.pace_window,
                     plan_name: Some(tier.name.clone()),
                     remaining: Some(remaining),
+                    remaining_kind: None,
                     total: Some(total),
                     used: Some(used),
                     unit: Some("%".to_string()),
@@ -945,6 +952,7 @@ async fn query_provider_usage_inner(
                 pace_window: tier.pace_window,
                 plan_name: Some(tier.name.clone()),
                 remaining: Some(100.0 - tier.utilization),
+                remaining_kind: None,
                 total: Some(100.0),
                 used: Some(tier.utilization),
                 unit: Some("%".to_string()),

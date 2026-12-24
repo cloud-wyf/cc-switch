@@ -224,12 +224,17 @@ export function AboutSection({
           variant={hasUpdate ? "solid" : "neutral"}
           size="regular"
           onClick={handleCheckUpdate}
-          disabled={isCheckingApp || isDownloading}
+          disabled={isCheckingApp || isDownloading || autoUpdateDownloading}
         >
           {isDownloading ? (
             <>
               <Loader2 className="h-3.5 w-3.5 animate-spin" />
               {t("settings.updating")}
+            </>
+          ) : autoUpdateDownloading ? (
+            <>
+              <Loader2 className="h-3.5 w-3.5 animate-spin" />
+              {t("autoUpdate.downloadingInline")}
             </>
           ) : hasUpdate ? (
             <>

@@ -67,17 +67,45 @@ vi.mock("@/config/piProviderPresets", async (importOriginal) => {
           ],
         },
       },
+      {
+        name: "Test unsupported compat",
+        providerKey: "test-unsupported-compat",
+        websiteUrl: "https://unsupported.example",
+        settingsConfig: {
+          name: "Test unsupported compat",
+          baseUrl: "https://unsupported.example/v1",
+          api: "openai-completions",
+          apiKey: "",
+          models: [
+            model("compatible-model", {
+              supportsStore: false,
+              deferredToolsMode: "kimi",
+            }),
+            model("incompatible-model", {
+              supportsStore: false,
+              unsupportedCustomFlag: true,
+            }),
+          ],
+        },
+      },
     ],
   };
 });
 
 describe("mcodeProviderPresets", () => {
-  it("passes Pi's model compat through verbatim but never its thinkingLevelMap", () => {
+  it("passes Pi's model compat through (dropping deferredToolsMode) and never its thinkingLevelMap", () => {
     for (const preset of mcodeProviderPresets) {
       const piModels = piPreset(preset.name).settingsConfig.models;
       for (const [id, model] of Object.entries(preset.settingsConfig.models)) {
         const piModel = piModels.find((candidate) => candidate.id === id)!;
-        expect(model.compat, `${preset.name}/${id}`).toEqual(piModel.compat);
+        const expectedCompat = piModel.compat
+          ? Object.fromEntries(
+              Object.entries(piModel.compat).filter(
+                ([key]) => key !== "deferredToolsMode",
+              ),
+            )
+          : undefined;
+        expect(model.compat, `${preset.name}/${id}`).toEqual(expectedCompat);
         expect(model, `${preset.name}/${id}`).not.toHaveProperty(
           "thinkingLevelMap",
         );
@@ -118,12 +146,18 @@ describe("mcodeProviderPresets", () => {
   });
 
   it("skips only the models whose compat MCode cannot express", () => {
-    const models = Object.keys(mcodePreset("Kimi")!.settingsConfig.models);
-    expect(models).toContain("kimi-k2.7-code");
-    expect(models).not.toContain("kimi-k3");
+    const models = Object.keys(
+      mcodePreset("Test unsupported compat")!.settingsConfig.models,
+    );
+    expect(models).toEqual(["compatible-model"]);
     expect(
-      piPreset("Kimi").settingsConfig.models.map((model) => model.id),
-    ).toContain("kimi-k3");
+      mcodePreset("Test unsupported compat")!.settingsConfig.models[
+        "compatible-model"
+      ].compat,
+    ).toEqual({ supportsStore: false });
+    expect(Object.keys(mcodePreset("Kimi")!.settingsConfig.models)).toContain(
+      "kimi-k3.1-pro",
+    );
   });
 
   it("excludes presets on APIs MCode does not support", () => {

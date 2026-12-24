@@ -71,6 +71,7 @@ pub(crate) struct UpstreamTransport {
     pub non_streaming_timeout: Duration,
     pub streaming_first_byte_timeout: Duration,
     pub deadline: Option<tokio::time::Instant>,
+    pub compression_session_id: Option<String>,
 }
 
 impl UpstreamTransport {
@@ -93,7 +94,10 @@ impl UpstreamTransport {
 
     pub async fn send(&self, request: UpstreamRequest) -> Result<ProxyResponse, ProxyError> {
         let target_for_log = crate::redact_url_origin_for_log(&request.url);
-        self.send_native(
+        let compress = request.method == http::Method::POST
+            && super::forwarder::request_compression::accepts_zstd_request(&request.url);
+        self.send_maybe_compressed(
+            compress,
             &request.url,
             &target_for_log,
             &request.method,
