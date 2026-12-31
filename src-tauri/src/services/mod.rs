@@ -1,3 +1,4 @@
+pub mod agent_activity;
 pub mod agy_account;
 pub mod app_updater;
 pub(crate) mod auto_sync;

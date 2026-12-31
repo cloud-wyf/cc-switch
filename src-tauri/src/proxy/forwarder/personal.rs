@@ -126,6 +126,7 @@ impl RequestForwarder {
         request_is_streaming: bool,
         preserve_exact_header_case: bool,
         deadline: Option<tokio::time::Instant>,
+        provider_proxy_url: Option<&str>,
     ) -> Result<(ProxyResponse, Option<String>), ProxyError> {
         let transport = UpstreamTransport {
             preserve_exact_header_case,
@@ -134,6 +135,7 @@ impl RequestForwarder {
             non_streaming_timeout: self.non_streaming_timeout,
             streaming_first_byte_timeout: self.streaming_first_byte_timeout,
             deadline,
+            provider_proxy_url: provider_proxy_url.map(str::to_string),
             compression_session_id: self
                 .session_client_provided
                 .then(|| self.session_id.clone()),

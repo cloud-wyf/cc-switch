@@ -50,6 +50,7 @@ async fn script_forwarding_updates_host_and_content_length_on_the_wire() {
         non_streaming_timeout: Duration::from_secs(3),
         streaming_first_byte_timeout: Duration::ZERO,
         compression_session_id: None,
+        provider_proxy_url: None,
     };
     let response = transport.send(request).await.unwrap();
     assert_eq!(
@@ -87,6 +88,7 @@ async fn shared_transport_respects_an_expired_deadline_before_connecting() {
             non_streaming_timeout: Duration::from_secs(600),
             streaming_first_byte_timeout: Duration::from_secs(30),
             compression_session_id: None,
+            provider_proxy_url: None,
         };
         assert_eq!(transport.header_timeout(), Duration::ZERO);
         let result = transport

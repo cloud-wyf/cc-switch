@@ -1,8 +1,25 @@
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { QueryClientProvider } from "@tanstack/react-query";
+import {
+  fireEvent,
+  render as rtlRender,
+  screen,
+  waitFor,
+} from "@testing-library/react";
+import type { ReactElement } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { AboutSection } from "@/components/settings/AboutSection";
 import { settingsApi } from "@/lib/api";
 import { toast } from "sonner";
+import { createTestQueryClient } from "../utils/testQueryClient";
+
+function render(ui: ReactElement) {
+  const client = createTestQueryClient();
+  return rtlRender(ui, {
+    wrapper: ({ children }) => (
+      <QueryClientProvider client={client}>{children}</QueryClientProvider>
+    ),
+  });
+}
 
 const updateState = vi.hoisted(() => ({
   hasUpdate: true,
@@ -29,6 +46,7 @@ vi.mock("@tauri-apps/api/app", () => ({
 }));
 vi.mock("@/lib/api", () => ({
   settingsApi: {
+    get: vi.fn().mockResolvedValue({}),
     getToolVersions: vi.fn().mockResolvedValue([]),
     probeToolInstallations: vi.fn().mockResolvedValue([]),
     checkUpdates: vi.fn().mockResolvedValue(undefined),

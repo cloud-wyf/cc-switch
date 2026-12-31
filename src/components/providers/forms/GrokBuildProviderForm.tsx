@@ -230,6 +230,7 @@ export function GrokBuildProviderForm({
   const [peakPricing, setPeakPricing] = useState(
     initialData?.meta?.peakPricing,
   );
+  const [proxyUrl, setProxyUrl] = useState(initialData?.meta?.proxyUrl ?? "");
   const [headersOverride, setHeadersOverride] = useState(
     formatRequestOverrideObject(
       initialData?.meta?.localProxyRequestOverrides?.headers,
@@ -348,6 +349,7 @@ export function GrokBuildProviderForm({
 
   const handlePresetChange = (presetId: string) => {
     setSelectedPresetId(presetId);
+    setProxyUrl("");
     if (presetId === "custom") {
       setCategory("custom");
       setIsPartner(false);
@@ -506,6 +508,7 @@ export function GrokBuildProviderForm({
       customUserAgent: customUserAgent.trim() || undefined,
       billingMultiplier: billingMultiplier.trim() || undefined,
       peakPricing,
+      proxyUrl: proxyUrl.trim() || undefined,
       localProxyRequestOverrides: requestOverrides.overrides,
       upstreamStreamMode: upstreamStreamModeMeta(upstreamStreamMode),
       maxOutputTokens:
@@ -648,6 +651,8 @@ export function GrokBuildProviderForm({
                 peakPricing={peakPricing}
                 onPeakPricingChange={setPeakPricing}
                 onCustomUserAgentChange={setCustomUserAgent}
+                proxyUrl={proxyUrl}
+                onProxyUrlChange={setProxyUrl}
                 localProxyHeadersOverride={headersOverride}
                 onLocalProxyHeadersOverrideChange={setHeadersOverride}
                 localProxyBodyOverride={bodyOverride}

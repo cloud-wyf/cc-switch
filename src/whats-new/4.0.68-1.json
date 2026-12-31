@@ -1,0 +1,33 @@
+{
+  "version": "4.0.68-1",
+  "items": [
+    {
+      "type": "new",
+      "zh": "新增年度用量报告，可保存或复制 PNG 海报",
+      "zh-TW": "新增年度用量報告，可儲存或複製 PNG 海報",
+      "en": "Annual usage reports can save or copy a PNG poster",
+      "ja": "年間使用量レポートを追加し、PNG ポスターの保存・コピーに対応"
+    },
+    {
+      "type": "new",
+      "zh": "供应商独立代理接入普通转发与脚本，全局代理优先",
+      "zh-TW": "供應商獨立代理接入一般轉送與腳本，全域代理優先",
+      "en": "Per-provider proxies work with forwarding and scripts; global proxy takes priority",
+      "ja": "プロバイダー別プロキシを転送とスクリプトに適用し、全体設定を優先"
+    },
+    {
+      "type": "improve",
+      "zh": "同步上游 v4.0.62–v4.0.67，保留详细日志与自用更新",
+      "zh-TW": "同步上游 v4.0.62–v4.0.67，保留詳細日誌與自用更新",
+      "en": "Synced upstream v4.0.62–v4.0.67, keeping detailed logs and the personal updater",
+      "ja": "上流 v4.0.62〜v4.0.67 を統合し、詳細ログと独自更新を維持"
+    },
+    {
+      "type": "fix",
+      "zh": "修复流式错误、用量计价、技能回滚和应用升级问题",
+      "zh-TW": "修復串流錯誤、用量計價、技能回滾和應用升級問題",
+      "en": "Fixed stream errors, usage pricing, skill rollback, and app upgrades",
+      "ja": "ストリームエラー、使用量の計算、スキルの復元とアプリ更新を修正"
+    }
+  ]
+}

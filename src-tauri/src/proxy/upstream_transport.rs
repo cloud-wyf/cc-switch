@@ -72,6 +72,7 @@ pub(crate) struct UpstreamTransport {
     pub streaming_first_byte_timeout: Duration,
     pub deadline: Option<tokio::time::Instant>,
     pub compression_session_id: Option<String>,
+    pub provider_proxy_url: Option<String>,
 }
 
 impl UpstreamTransport {
@@ -107,6 +108,7 @@ impl UpstreamTransport {
             self.request_is_streaming,
             self.preserve_exact_header_case,
             self.deadline,
+            self.provider_proxy_url.as_deref(),
         )
         .await
     }
