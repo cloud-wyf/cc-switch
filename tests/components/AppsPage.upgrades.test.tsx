@@ -756,10 +756,16 @@ describe("AppsPage concurrent CLI upgrades", () => {
     try {
       const user = userEvent.setup();
       const view = await renderApps();
-      await user.click(card("Claude Code").getAllByRole("combobox")[0]);
+      await user.click(
+        card("Claude Code").getByRole("combobox", {
+          name: "settings.wslShell",
+        }),
+      );
       await user.click(screen.getByRole("option", { name: "bash" }));
       await waitFor(() => expect(updateButton("Claude Code")).toBeEnabled());
-      await user.click(card("Claude Code").getAllByRole("combobox")[1]);
+      await user.click(
+        card("Claude Code").getByRole("combobox", { name: "appsPage.wslFlag" }),
+      );
       await user.click(screen.getByRole("option", { name: "-lic" }));
       await waitFor(() => expect(updateButton("Claude Code")).toBeEnabled());
       fireEvent.click(updateAllButton());
@@ -1308,9 +1314,7 @@ describe("AppsPage concurrent CLI upgrades", () => {
             "appsPage.installAlreadyInstalled",
           )[0];
           expect(
-            within(status.parentElement!).getByText(
-              "appsPage.installedFromOfficialClient",
-            ),
+            within(status.parentElement!).getByText("Desktop"),
           ).toBeVisible();
         }
         const install = dialog.getByRole("button", {
@@ -1358,9 +1362,7 @@ describe("AppsPage concurrent CLI upgrades", () => {
           channels.getByText(method === "homebrew" ? "Homebrew" : "curl"),
         ).toBeVisible();
         if (withDesktop) {
-          expect(
-            channels.getByText("appsPage.installedFromOfficialClient"),
-          ).toBeVisible();
+          expect(channels.getByText("Desktop")).toBeVisible();
         }
         expect(
           dialog.getByRole("button", { name: `common.copy ${label}` }),
@@ -1382,7 +1384,7 @@ describe("AppsPage concurrent CLI upgrades", () => {
         ).toBeGreaterThan(0);
         expect(
           card("Codex").getByRole("button", {
-            name: "appPage.moreActions",
+            name: "Codex",
           }),
         ).toBeInTheDocument();
         expect(
@@ -1767,7 +1769,12 @@ describe("AppsPage OpenCode Desktop bundled CLI", () => {
     expect(
       card("OpenCode").queryByRole("button", { name: /settings\.toolUpdate/ }),
     ).toBeNull();
-    expect(card("OpenCode").getByText("OpenCode Desktop")).toBeInTheDocument();
+    await userEvent.click(
+      card("OpenCode").getByRole("button", { name: "OpenCode" }),
+    );
+    expect(
+      card("OpenCode").getByRole("button", { name: "OpenCode Desktop" }),
+    ).toBeVisible();
 
     // 「全部更新」只预检其余过期的工具
     fireEvent.click(updateAllButton());

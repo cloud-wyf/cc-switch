@@ -17,6 +17,7 @@ export const PERSONAL_PRESET_MODULES = Object.freeze({
   "opencodeProviderPresets.ts": "opencodeProviderPresets",
   "piProviderPresets.ts": "piProviderPresets",
   "qoderProviderPresets.ts": "qoderProviderPresets",
+  "stepcodeProviderPresets.ts": "stepcodeProviderPresets",
   "universalProviderPresets.ts": "universalProviderPresets",
   "workbuddyProviderPresets.ts": "workbuddyProviderPresets",
   "zcodeProviderPresets.ts": "zcodeProviderPresets",

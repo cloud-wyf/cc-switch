@@ -32,6 +32,7 @@ mod pi;
 mod pi_family;
 pub(crate) mod proxy_script;
 pub(crate) mod qoder;
+mod stepcode;
 mod usage;
 
 use indexmap::IndexMap;
@@ -61,13 +62,36 @@ pub fn import_omp_providers_from_live(state: &AppState) -> Result<usize, AppErro
     omp::import_from_live(state)
 }
 
+pub fn import_stepcode_providers_from_live(state: &AppState) -> Result<usize, AppError> {
+    stepcode::import_from_live(state)
+}
+
+/// 把累加式应用客户端文件里已有的供应商同步进数据库（按 id 幂等，启动时和重新启用应用时跑）。
+/// 这个应用没有这种导入时返回 `None`。
+pub fn import_additive_providers_from_live(
+    state: &AppState,
+    app: &AppType,
+) -> Option<Result<usize, AppError>> {
+    Some(match app {
+        AppType::OpenCode => import_opencode_providers_from_live(state),
+        AppType::OpenClaw => import_openclaw_providers_from_live(state),
+        AppType::Hermes => import_hermes_providers_from_live(state),
+        AppType::Pi => import_pi_providers_from_live(state),
+        AppType::Omp => import_omp_providers_from_live(state),
+        AppType::StepCode => import_stepcode_providers_from_live(state),
+        AppType::ZCode => import_zcode_providers_from_live(state),
+        _ => return None,
+    })
+}
+
 pub(crate) use claude_editor::{switch_drops as claude_switch_drops, SwitchDrops};
 pub use claude_editor::{EditorSave, EditorView};
 
 // Internal re-exports (pub(crate))
 pub(crate) use live::{
     imports_default_config, initialize_dsh_profiles, provider_exists_in_live_config,
-    sync_additive_app_to_live, write_live_for_state, LiveSyncOutcome,
+    should_import_default_config_on_enable, sync_additive_app_to_live, write_live_for_state,
+    LiveSyncOutcome,
 };
 
 use live::remove_provider_from_live;
@@ -94,6 +118,9 @@ pub fn official_provider_supports_proxy_takeover(app_type: &AppType, provider: &
 /// 使开关即时生效，无需等下一次切换。当前供应商非官方（或不存在）时为 no-op：开关只
 /// 影响官方直连的选路。代理模式下 live 是代理契约，不受这个开关影响。
 pub fn reapply_current_codex_official_live(state: &AppState) -> Result<bool, AppError> {
+    if !crate::scope::app_enabled(&AppType::Codex) {
+        return Ok(false);
+    }
     let _switch_guard = crate::mode::controller::lock_settled_blocking(state, &AppType::Codex)?;
     let current_id = ProviderService::current(state, AppType::Codex)?;
     if current_id.is_empty() {
@@ -106,7 +133,18 @@ pub fn reapply_current_codex_official_live(state: &AppState) -> Result<bool, App
     if !codex_direct::is_official(provider) {
         return Ok(false);
     }
-    live::sync_live_for_provider_respecting_mode(state, &AppType::Codex, provider, None)?;
+    if crate::mode::current::is_proxy(&AppType::Codex) {
+        live::sync_live_for_provider_respecting_mode(state, &AppType::Codex, provider, None)?;
+    } else {
+        codex_direct::write_direct(
+            state.db.as_ref(),
+            &state.codex_oauth_manager,
+            crate::mode::state::op::APPLY,
+            codex_direct::Owner::Current(provider),
+            Some(provider),
+            crate::mode::state::PendingTarget::default(),
+        )?;
+    }
     Ok(true)
 }
 
@@ -115,6 +153,9 @@ pub fn reapply_current_codex_official_live(state: &AppState) -> Result<bool, App
 /// 一次一样，不必先切回官方卡再切回来（#9367）。开关只管直连切到第三方：代理模式、当前是
 /// 官方卡或没有当前供应商时为 no-op。
 pub fn reapply_current_codex_third_party_live(state: &AppState) -> Result<bool, AppError> {
+    if !crate::scope::app_enabled(&AppType::Codex) {
+        return Ok(false);
+    }
     let _switch_guard = crate::mode::controller::lock_settled_blocking(state, &AppType::Codex)?;
     if crate::mode::current::is_proxy(&AppType::Codex) {
         return Ok(false);
@@ -716,6 +757,52 @@ mod tests {
                     .len(),
                 1
             );
+        });
+    }
+
+    #[test]
+    #[serial]
+    fn listing_a_disabled_app_does_not_import_from_its_client_files() {
+        with_test_home(|state, home| {
+            let node = json!({
+                "baseUrl": "https://relay.example/v1", "api": "openai-completions",
+                "apiKey": "sk-test", "models": [{"id": "m"}]
+            });
+            // YAML 是 JSON 的超集，Oh My Pi 的 models.yml 直接写 JSON 即可
+            for path in [
+                ".pi/agent/models.json",
+                ".omp/agent/models.yml",
+                ".stepcode/models.json",
+            ] {
+                let path = home.join(path);
+                std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+                let content = json!({ "providers": { "relay": node } });
+                std::fs::write(path, content.to_string()).unwrap();
+            }
+            crate::mcode_config::set_provider(
+                "relay",
+                json!({
+                    "name": "Relay", "kind": "custom", "enabled": true,
+                    "api": "openai-completions",
+                    "options": {"baseURL": "https://relay.example/v1", "apiKey": "sk-test"},
+                    "models": {"m": {"name": "m"}}
+                }),
+            )
+            .unwrap();
+
+            let apps = [AppType::Pi, AppType::Omp, AppType::StepCode, AppType::Mcode];
+            {
+                let _scope = crate::scope::enable_only_for_test(&[AppType::Claude]);
+                for app in &apps {
+                    let listed = ProviderService::list(state, app.clone()).unwrap();
+                    assert!(listed.is_empty(), "{app:?}: {:?}", listed.keys());
+                    assert_eq!(stored_row(state, app.as_str(), "relay"), None, "{app:?}");
+                }
+            }
+            for app in apps {
+                let listed = ProviderService::list(state, app.clone()).unwrap();
+                assert!(listed.contains_key("relay"), "{app:?}: {:?}", listed.keys());
+            }
         });
     }
 
@@ -5992,6 +6079,10 @@ wire_api = "responses"
                     )
                     .await
                     .expect("seed second managed Codex OAuth account");
+                state
+                    .codex_oauth_manager
+                    .test_set_refresh_token("acct-managed-b", "refresh-b")
+                    .await;
             });
 
             let managed_provider = |id: &str, account_id: &str, model: &str| {
@@ -6376,6 +6467,11 @@ impl ProviderService {
         state: &AppState,
         app_type: AppType,
     ) -> Result<IndexMap<String, Provider>, AppError> {
+        // 停用的应用（含首次设置还没选完时）只显示库里已有的：下面不少分支会现读客户端
+        // 文件并存进库，而前端会给没打开过的应用也查一次列表。
+        if !crate::scope::app_enabled(&app_type) {
+            return Ok(state.db.get_provider_rows(&app_type)?.readable);
+        }
         if app_type == AppType::Qoder {
             return qoder::list(state);
         }
@@ -6392,6 +6488,9 @@ impl ProviderService {
         }
         if app_type == AppType::Omp {
             return omp::list(state);
+        }
+        if app_type == AppType::StepCode {
+            return stepcode::list(state);
         }
         if app_type == AppType::Copilot {
             return Self::list_copilot(state);
@@ -6545,6 +6644,10 @@ impl ProviderService {
     ///
     /// 对于累加模式应用（OpenCode, OpenClaw），不存在"当前供应商"概念，直接返回空字符串。
     pub fn current(state: &AppState, app_type: AppType) -> Result<String, AppError> {
+        // 累加式应用的「当前」要现读客户端文件，停用时不读。
+        if app_type.spec().additive && !crate::scope::app_enabled(&app_type) {
+            return Ok(String::new());
+        }
         if app_type == AppType::Qoder {
             return qoder::current();
         }
@@ -6684,7 +6787,21 @@ impl ProviderService {
         // 和切换互斥：等着的切换不能看到只存了一半的行
         let _switch_guard = crate::mode::controller::lock_settled_blocking(state, &app_type)?;
         state.db.save_provider(&app_type, &provider)?;
+        Self::keep_agy_login_reachable(state, &app_type, &provider);
         Ok(true)
+    }
+
+    /// Antigravity 第三方卡（深链接等）：先备好回官方的本机登录卡（#10539）。这里拿不到账号
+    /// 列表，绑号卡一律当作看得见；别的设备同步来的号由启动时的同步再补。
+    fn keep_agy_login_reachable(state: &AppState, app_type: &AppType, provider: &Provider) {
+        if *app_type != AppType::Agy || agy_direct::is_official(provider) {
+            return;
+        }
+        if let Err(error) =
+            official_account_cards::ensure_agy_native_login_card(&state.db, |_| true)
+        {
+            log::warn!("[ProviderService] 补 Antigravity 本机登录官方卡失败: {error}");
+        }
     }
 
     /// Add a new provider
@@ -6703,6 +6820,7 @@ impl ProviderService {
         provider: Provider,
         add_to_live: bool,
     ) -> Result<ProviderMutationResult, AppError> {
+        crate::scope::require_enabled(&app_type)?;
         let _native_guard = lock_native_provider_operations(state, &app_type);
         if app_type == AppType::Kimi
             && crate::kimi_config::is_official_provider(&provider.settings_config)
@@ -6722,6 +6840,10 @@ impl ProviderService {
 
         if app_type == AppType::Omp {
             return omp::add(state, provider, add_to_live).map(ProviderMutationResult::additive);
+        }
+        if app_type == AppType::StepCode {
+            return stepcode::add(state, provider, add_to_live)
+                .map(ProviderMutationResult::additive);
         }
 
         let mut provider = provider;
@@ -6803,15 +6925,7 @@ impl ProviderService {
         // Save to database
         state.db.save_provider(&app_type, &provider)?;
 
-        // Antigravity 第三方卡（深链接等）：先备好回官方的本机登录卡（#10539）。这里拿不到账号
-        // 列表，绑号卡一律当作看得见；别的设备同步来的号由启动时的同步再补。
-        if app_type == AppType::Agy && !agy_direct::is_official(&provider) {
-            if let Err(error) =
-                official_account_cards::ensure_agy_native_login_card(&state.db, |_| true)
-            {
-                log::warn!("[ProviderService] 补 Antigravity 本机登录官方卡失败: {error}");
-            }
-        }
+        Self::keep_agy_login_reachable(state, &app_type, &provider);
 
         // Additive mode apps (OpenCode, OpenClaw, Hermes): optionally write to live config.
         if app_type.spec().additive {
@@ -6988,6 +7102,7 @@ impl ProviderService {
                 };
                 codex_editor::view(
                     state,
+                    provider_id,
                     settings_config,
                     category,
                     meta.or(stored_meta.as_ref()),
@@ -7094,6 +7209,10 @@ impl ProviderService {
         editor: Option<EditorSave>,
     ) -> Result<ProviderMutationResult, AppError> {
         match (app_type, editor) {
+            (AppType::StepCode, Some(editor)) => {
+                stepcode::update(state, original_id, provider, Some(&editor.base))
+                    .map(ProviderMutationResult::additive)
+            }
             (AppType::Claude, Some(editor))
                 if original_id.is_none_or(|original| original == provider.id) =>
             {
@@ -7145,7 +7264,7 @@ impl ProviderService {
             )?;
         }
         let mut provider = provider;
-        let plan = codex_editor::plan_save(
+        let mut plan = codex_editor::plan_save(
             existing.as_ref().map(|row| &row.settings_config),
             &provider.settings_config,
             &editor.base,
@@ -7170,6 +7289,11 @@ impl ProviderService {
 
         let mode = crate::mode::current::mode_state(&app_type);
         let key_fields = kind.writes_key_fields(state, &app_type, &mode, &provider.id)?;
+        if !key_fields {
+            // 打开编辑器之后切走了：live 里的模型字段归现在那家，这张卡上删掉的不能删到它头上。
+            plan.edits
+                .drop_paths(crate::live::project::codex::model_field_paths());
+        }
         let provider_is_proxy_route =
             mode.is_proxy() && mode.proxy_route.as_deref() == Some(provider.id.as_str());
         let common_changed = plan.common_config != old_common;
@@ -7540,6 +7664,10 @@ impl ProviderService {
         if app_type == AppType::Omp {
             return omp::update(state, original_id, provider).map(ProviderMutationResult::additive);
         }
+        if app_type == AppType::StepCode {
+            return stepcode::update(state, original_id, provider, None)
+                .map(ProviderMutationResult::additive);
+        }
 
         if app_type == AppType::Qoder {
             return qoder::update(state, original_id, provider)
@@ -7838,7 +7966,7 @@ impl ProviderService {
                 state.db.as_ref(),
                 &state.codex_oauth_manager,
                 crate::mode::state::op::APPLY,
-                existing.map_or(codex_direct::Owner::None, codex_direct::Owner::Provider),
+                existing.map_or(codex_direct::Owner::None, codex_direct::Owner::Current),
                 Some(provider),
                 crate::mode::state::PendingTarget::default(),
             )
@@ -7960,6 +8088,14 @@ impl ProviderService {
         pi::update_usage_script(state, app_type, id, script)
     }
 
+    pub fn set_stepcode_default_model(
+        state: &AppState,
+        provider_id: &str,
+        model_id: Option<&str>,
+    ) -> Result<(), AppError> {
+        stepcode::set_default_model(state, provider_id, model_id)
+    }
+
     /// Delete a provider
     ///
     /// 直连指针或代理路由指着的供应商不能删（见 `mode::current::is_referenced`）。
@@ -7978,9 +8114,13 @@ impl ProviderService {
         let _official_guard = if official_account_cards::auth_provider_for_app(&app_type).is_some()
             && !uses_native_lock(&app_type)
         {
-            Some(crate::mode::controller::lock_settled_blocking(
-                state, &app_type,
-            )?)
+            if app_type.spec().route_mode {
+                crate::mode::controller::lock_settled_blocking(state, &app_type)?
+            } else {
+                Some(futures::executor::block_on(
+                    state.proxy_service.lock_switch_for_app(app_type.as_str()),
+                ))
+            }
         } else {
             None
         };
@@ -8048,6 +8188,9 @@ impl ProviderService {
         }
         if app_type == AppType::Qoder {
             return qoder::delete(state, id).map(ProviderMutationResult::additive);
+        }
+        if app_type == AppType::StepCode {
+            return stepcode::delete_holding_lock(state, id).map(ProviderMutationResult::additive);
         }
 
         // Additive mode apps - no current provider concept
@@ -8175,6 +8318,7 @@ impl ProviderService {
         app_type: AppType,
         id: &str,
     ) -> Result<(), AppError> {
+        crate::scope::require_enabled(&app_type)?;
         let _native_guard = lock_native_provider_operations(state, &app_type);
         if app_type == AppType::Copilot {
             return Self::add_copilot_to_live(state, id);
@@ -8226,6 +8370,7 @@ impl ProviderService {
         app_type: AppType,
         id: &str,
     ) -> Result<(), AppError> {
+        crate::scope::require_enabled(&app_type)?;
         let _native_guard = lock_native_provider_operations(state, &app_type);
         if app_type == AppType::Pi {
             return pi::remove(state, id);
@@ -8280,6 +8425,9 @@ impl ProviderService {
         }
         if app_type == AppType::Qoder {
             return qoder::remove(state, id);
+        }
+        if app_type == AppType::StepCode {
+            return stepcode::remove(state, id);
         }
 
         if app_type == AppType::WorkBuddy {
@@ -8411,6 +8559,7 @@ impl ProviderService {
         app_type: AppType,
         id: &str,
     ) -> Result<SwitchResult, AppError> {
+        crate::scope::require_enabled(&app_type)?;
         let routed = state
             .db
             .get_provider_by_id(id, &app_type)?
@@ -8468,6 +8617,9 @@ impl ProviderService {
         }
         if app_type == AppType::Qoder {
             return qoder::switch(state, id);
+        }
+        if app_type == AppType::StepCode {
+            return stepcode::enable(state, id);
         }
 
         // Check if provider exists. 别的行读不出来不拦这次切换（它们在下面只用来找上一家；
@@ -8937,6 +9089,10 @@ impl ProviderService {
         state: &AppState,
         app_type: AppType,
     ) -> Result<(), AppError> {
+        // 停用的应用不重投影，重新启用时再写。
+        if !crate::scope::app_enabled(&app_type) {
+            return Ok(());
+        }
         if app_type.spec().additive {
             return sync_additive_app_to_live(state, &app_type);
         }
@@ -9056,7 +9212,7 @@ impl ProviderService {
             | AppType::Copilot
             | AppType::WorkBuddy
             | AppType::Codebuddy => Ok(String::new()),
-            AppType::ZCode | AppType::Qoder => Ok(String::new()),
+            AppType::ZCode | AppType::Qoder | AppType::StepCode => Ok(String::new()),
         }
     }
 
@@ -9083,7 +9239,7 @@ impl ProviderService {
             | AppType::Copilot
             | AppType::WorkBuddy
             | AppType::Codebuddy => Ok(String::new()),
-            AppType::ZCode | AppType::Qoder => Ok(String::new()),
+            AppType::ZCode | AppType::Qoder | AppType::StepCode => Ok(String::new()),
         }
     }
 
@@ -9708,8 +9864,8 @@ impl ProviderService {
     fn codebuddy_official_not_a_model() -> AppError {
         AppError::localized(
             "codebuddy.official.not_a_model",
-            "CodeBuddy 官方登录卡不会写进 models.json，请在供应商列表里点这张卡的「添加」切换到它的账号",
-            "CodeBuddy official sign-in cards are not written to models.json; click Add on the card in the provider list to sign in with its account",
+            "WorkBuddy Code 官方登录卡不会写进 models.json，请在供应商列表里点这张卡的「添加」切换到它的账号",
+            "WorkBuddy Code official sign-in cards are not written to models.json; click Add on the card in the provider list to sign in with its account",
         )
     }
 
@@ -9886,6 +10042,11 @@ impl ProviderService {
             }
             AppType::Omp => {
                 crate::omp_config::validate_provider(&provider.id, &provider.settings_config)?;
+            }
+            // Step Code 官方登录卡只绑定托管账号，不写进 models.json
+            AppType::StepCode if crate::stepcode_config::is_official_provider(provider) => {}
+            AppType::StepCode => {
+                crate::stepcode_config::validate_provider(&provider.id, &provider.settings_config)?;
             }
             AppType::ZCode => {
                 if !provider.settings_config.is_object() {
@@ -10162,6 +10323,10 @@ impl ProviderService {
         child_id: &str,
         failures: &mut Vec<String>,
     ) {
+        // 子供应商照常入库；应用停用着就不写它的客户端文件。
+        if !crate::scope::app_enabled(&app_type) {
+            return;
+        }
         // 正在用的那家（代理模式下是代理路由）才需要重投影。
         let is_current = match crate::mode::current::provider_for(
             &state.db,

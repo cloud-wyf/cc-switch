@@ -4665,3 +4665,86 @@ fn read_limited_string_rejects_oversized_file() {
         "file larger than MAX_CODEX_CATALOG_BYTES must be rejected"
     );
 }
+
+#[test]
+fn gemini_native_catalog_enables_tool_search_while_anthropic_and_native_stay_off() {
+    let settings = json!({ "modelCatalog": { "models": [{ "model": "gemini-4-hydrogen" }] } });
+    for (profile, expected) in [
+        (CodexCatalogToolProfile::GeminiNative, true),
+        (CodexCatalogToolProfile::Anthropic, false),
+        (CodexCatalogToolProfile::NativeResponses, false),
+    ] {
+        let entry = &codex_model_catalog_from_settings(&settings, "", profile)
+            .unwrap()
+            .unwrap()["models"][0];
+        assert_eq!(
+            entry["supports_search_tool"],
+            json!(expected),
+            "{profile:?}"
+        );
+        assert_eq!(entry["shell_type"], json!("shell_command"));
+        assert!(entry.get("apply_patch_tool_type").is_none());
+
+        let single = codex_single_model_catalog("gemini-4-hydrogen", "", profile).unwrap();
+        assert_eq!(single["models"][0]["supports_search_tool"], json!(expected));
+    }
+
+    let route = json!({ "modelCatalog": { "models": [{ "model": "route-model" }] } });
+    let empty = json!({});
+    let member = |key, config_text, profile| CodexStackCatalogMember {
+        key,
+        provider_name: key,
+        row: CodexCatalogRow {
+            settings: &empty,
+            config_text,
+            profile,
+        },
+    };
+    let stacked = plan_codex_stack_catalog(
+        CodexStackRoute::ThirdParty(CodexCatalogRow {
+            settings: &route,
+            config_text: "model = \"route-model\"\n",
+            profile: CodexCatalogToolProfile::NativeResponses,
+        }),
+        &[
+            member(
+                "gem",
+                "model = \"gemini-4-hydrogen\"\n",
+                CodexCatalogToolProfile::GeminiNative,
+            ),
+            member(
+                "anth",
+                "model = \"claude-opus-5-6\"\n",
+                CodexCatalogToolProfile::Anthropic,
+            ),
+        ],
+        false,
+    )
+    .unwrap();
+    let flags: Vec<bool> = stacked["models"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|m| m["supports_search_tool"].as_bool().unwrap())
+        .collect();
+    assert_eq!(flags, vec![false, true, false]);
+}
+
+#[test]
+fn unified_session_backfill_keeps_disabled_websockets_without_the_generated_route() {
+    let mut settings = serde_json::json!({"config": r#"model_provider = "custom"
+model = "gpt-5"
+[model_providers.custom]
+name = "OpenAI"
+requires_openai_auth = true
+supports_websockets = false
+wire_api = "responses"
+"#});
+    strip_codex_unified_session_bucket_from_settings(&mut settings).unwrap();
+    let doc: toml::Table = toml::from_str(settings["config"].as_str().unwrap()).unwrap();
+    assert!(!doc.contains_key("model_provider"));
+    assert_eq!(doc["model"].as_str(), Some("gpt-5"));
+    let table = doc["model_providers"]["custom"].as_table().unwrap();
+    assert_eq!(table.len(), 1);
+    assert_eq!(table["supports_websockets"].as_bool(), Some(false));
+}

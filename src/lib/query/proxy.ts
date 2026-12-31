@@ -1,5 +1,6 @@
 import { useEffect } from "react";
 import {
+  useQueries,
   useQuery,
   useMutation,
   useQueryClient,
@@ -10,6 +11,7 @@ import { toast } from "@/lib/toast";
 import { subscribeWindowFocus } from "@/lib/windowActivity";
 import { useTranslation } from "react-i18next";
 import type {
+  AppMode,
   AppModeView,
   GlobalProxyConfig,
   AppProxyConfig,
@@ -22,7 +24,8 @@ import type {
 } from "@/types/proxy";
 import { extractErrorMessage } from "@/utils/errorUtils";
 import { getAppLabel } from "@/config/appConfig";
-import { appHas } from "@/config/appSpecs";
+import { appHas, ROUTE_MODE_APP_IDS } from "@/config/appSpecs";
+import type { FeatureId } from "@/config/features";
 import type { AppId } from "@/lib/api";
 import { showDesktopRestartableToast } from "@/utils/desktopRestartToast";
 
@@ -81,6 +84,41 @@ export function useAppMode(appType: string, enabled = true) {
     enabled,
     staleTime: 30_000,
     placeholderData: (previous: AppModeView | undefined) => previous,
+  });
+}
+
+/** 应用现在的模式（直连 / 路由 / 聚合），还没读到的不在里面。和 {@link useAppMode} 同一份缓存。 */
+export function useAppModes(): Partial<Record<AppId, AppMode>> {
+  return useQueries({
+    queries: ROUTE_MODE_APP_IDS.map((app) => ({
+      queryKey: ["providers", app, "mode"],
+      queryFn: () => proxyApi.getAppMode(app),
+      staleTime: 30_000,
+    })),
+    combine: combineAppModes,
+  });
+}
+
+function combineAppModes(
+  results: { data?: AppModeView }[],
+): Partial<Record<AppId, AppMode>> {
+  return Object.fromEntries(
+    results.flatMap((result, index) =>
+      result.data ? [[ROUTE_MODE_APP_IDS[index], result.data.mode]] : [],
+    ),
+  );
+}
+
+/** 关掉这项功能时会退回直连的应用；和路由、聚合无关的功能没有。 */
+export function appsLeavingMode(
+  modes: Partial<Record<AppId, AppMode>>,
+  feature: FeatureId,
+): AppId[] {
+  return ROUTE_MODE_APP_IDS.filter((app) => {
+    const mode = modes[app] ?? "direct";
+    return feature === "routing"
+      ? mode !== "direct"
+      : feature === "stack" && mode === "stack";
   });
 }
 

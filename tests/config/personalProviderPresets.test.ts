@@ -18,12 +18,14 @@ import {
   codebuddyProviderPresets,
   zcodeProviderPresets,
   qoderProviderPresets,
+  stepcodeProviderPresets,
 } from "@/config/personalProviderPresets";
 import { describe, expect, it } from "vitest";
 import { codexProviderPresets as upstreamCodex } from "@/config/codexProviderPresets";
 import { providerPresets as upstreamClaude } from "@/config/claudeProviderPresets";
 import { copilotProviderPresets as upstreamCopilot } from "@/config/copilotProviderPresets";
 import { workbuddyProviderPresets as upstreamWorkBuddy } from "@/config/workbuddyProviderPresets";
+import { stepcodeProviderPresets as upstreamStepcode } from "@/config/stepcodeProviderPresets";
 
 const retained = [
   "Kimi",
@@ -113,8 +115,14 @@ describe("个人版预设约束", () => {
   });
 
   it("新客户端沿用个人厂商名单，不展示其他目录条目", () => {
+    expect(stepcodeProviderPresets.map((preset) => preset.name)).toEqual([
+      "Step Plan Official",
+      ...retained.filter((name) =>
+        upstreamStepcode.some((preset) => preset.name === name),
+      ),
+    ]);
     expect(codebuddyProviderPresets.map((preset) => preset.name)).toEqual([
-      "CodeBuddy Official",
+      "WorkBuddy Code Official",
       "DeepSeek",
     ]);
     expect(zcodeProviderPresets.map((preset) => preset.name)).toEqual([
@@ -129,6 +137,7 @@ describe("个人版预设约束", () => {
       codebuddyProviderPresets,
       zcodeProviderPresets,
       qoderProviderPresets,
+      stepcodeProviderPresets,
     ]) {
       for (const preset of presets) {
         expect(preset.partnerPromotionKey).toBeUndefined();

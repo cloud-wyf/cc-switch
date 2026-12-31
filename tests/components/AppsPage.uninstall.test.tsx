@@ -17,7 +17,7 @@ import {
   upgraded,
   missing,
   card,
-  rowMenu,
+  rowDisclosure,
   openUninstall,
   updateButton,
   rowApps,
@@ -200,12 +200,7 @@ describe("AppsPage uninstall flows", () => {
     );
     const user = userEvent.setup();
     await renderApps();
-    await user.click(rowMenu("Qoder CLI CN"));
-    await user.click(
-      await screen.findByRole("menuitem", {
-        name: "appsPage.manageInstallations",
-      }),
-    );
+    await user.click(rowDisclosure("Qoder CLI CN"));
     const details = within(
       await card("Qoder CLI CN").findByRole("region", {
         name: "appsPage.inspectInstallations",
@@ -314,7 +309,7 @@ describe("AppsPage uninstall flows", () => {
       },
     );
     const view = await renderApps();
-    const uninstall = () => rowMenu("Claude Code");
+    const uninstall = () => rowDisclosure("Claude Code");
     await openUninstall("Claude Code");
     expect(mocks.runToolLifecycleAction).not.toHaveBeenCalled();
     fireEvent.click(
@@ -352,7 +347,7 @@ describe("AppsPage uninstall flows", () => {
     await act(async () => running.resolve());
     expect(
       card("Claude Code").queryByRole("button", {
-        name: "appPage.moreActions",
+        name: "Claude Code",
       }),
     ).toBeNull();
     expect(
@@ -381,7 +376,7 @@ describe("AppsPage uninstall flows", () => {
     await renderApps();
     expect(
       card("Claude Code").getByRole("button", {
-        name: "appPage.moreActions",
+        name: "Claude Code",
       }),
     ).toBeEnabled();
     expect(
@@ -415,7 +410,7 @@ describe("AppsPage uninstall flows", () => {
       );
       expect(
         card("Claude Code").getByRole("button", {
-          name: "appPage.moreActions",
+          name: "Claude Code",
         }),
       ).toBeEnabled();
       expect(updateButton("Claude Code")).toBeEnabled();
@@ -503,7 +498,7 @@ describe("AppsPage uninstall flows", () => {
         expect(mocks.success).not.toHaveBeenCalled();
         expect(
           card("Claude Code").getByRole("button", {
-            name: "appPage.moreActions",
+            name: "Claude Code",
           }),
         ).toBeEnabled();
       } finally {
@@ -606,14 +601,7 @@ describe("AppsPage uninstall flows", () => {
     await renderApps();
     const app = card("Codex");
     const user = userEvent.setup();
-    await user.click(
-      await app.findByRole("button", { name: "appPage.moreActions" }),
-    );
-    await user.click(
-      await screen.findByRole("menuitem", {
-        name: "appsPage.manageInstallations",
-      }),
-    );
+    await user.click(await app.findByRole("button", { name: "Codex" }));
     await user.click(
       await within(
         app.getByRole("region", { name: "appsPage.inspectInstallations" }),
@@ -668,22 +656,17 @@ describe("AppsPage uninstall flows", () => {
         },
       ),
     );
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    await waitForOverlayTransition();
+    const user = userEvent.setup();
+    await user.click(rowDisclosure("Claude Code"));
     expect(
       card("Claude Code").getByText("C:/remaining/claude.exe"),
     ).toBeInTheDocument();
     expect(
       card("Claude Code").queryByText("appsPage.installSourceUnknown"),
     ).toBeNull();
-    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
-    await waitForOverlayTransition();
-    await waitFor(() => expect(rowMenu("Claude Code")).toBeEnabled());
-    const user = userEvent.setup();
-    await user.click(rowMenu("Claude Code"));
-    await user.click(
-      await screen.findByRole("menuitem", {
-        name: "appsPage.manageInstallations",
-      }),
-    );
+    await user.click(rowDisclosure("Claude Code"));
     const details = within(
       await card("Claude Code").findByRole("region", {
         name: "appsPage.inspectInstallations",

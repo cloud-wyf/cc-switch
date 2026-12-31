@@ -109,6 +109,7 @@ describe("SwitchModePanel script guard", () => {
         reason: "script",
       },
       active: "direct" as const,
+      routingOn: true,
       providers: [scriptedProvider],
       directId: scriptedProvider.id,
       eligibleIds: ["scripted"],

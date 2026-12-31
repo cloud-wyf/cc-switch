@@ -36,7 +36,7 @@
 - 供应商 TypeScript 代理脚本、独立开关、语法校验、Windows Node 查找，以及切换或保存当前脚本供应商时自动启用本地路由。已在聚合模式时不得因切换脚本开关退回普通路由。
 - 独立的 `proxy-events.db`、完整请求链路记录、请求类型分类、按类型保留、多选筛选和筛选记忆；主库备份与云同步不得夹带详细日志。
 - 退出单个应用的路由或聚合模式后，共享路由保持运行；用户明确关闭整个本地路由或退出应用时才停止。启用失败只能回收本次启动的服务，不能关闭已经运行的服务。
-- 自用数据库迁移历史：19/20 为详细日志迁移，21 为 MiniMax Code，22 为 Pi MCP，23 为 Antigravity，24 为 Kimi，25 为 Oh My Pi MCP，26 为 DSH 和会话解析游标，27 为 Copilot，28 为 WorkBuddy，29 为技能仓库主机字段，30 为 CodeBuddy，31 为 ZCode，32 为 AGY 路由，33 为 Qoder。不能直接使用上游同名版本号替换这些迁移。
+- 自用数据库迁移历史：19/20 为详细日志迁移，21 为 MiniMax Code，22 为 Pi MCP，23 为 Antigravity，24 为 Kimi，25 为 Oh My Pi MCP，26 为 DSH 和会话解析游标，27 为 Copilot，28 为 WorkBuddy，29 为技能仓库主机字段，30 为 CodeBuddy，31 为 ZCode，32 为 AGY 路由，33 为 Qoder，34 为 Step Code。不能直接使用上游同名版本号替换这些迁移。
 - 旧界面组件被上游替换时，将功能和回归测试迁移到实际使用的新入口，不能只保留无人调用的旧文件。
 
 ## 3. 初始化 Git 合并配置、获取上游并预检冲突
@@ -170,7 +170,7 @@ Windows 符号链接测试需要相应权限。若在创建测试链接时返回
 
 每次同步在本指南末尾记录：同步前提交、目标 Tag/SHA、纳入的关键修复、按自用要求未引入的上游内容、版本与验证结果。
 
-完成源码同步后，同时更新 `src-tauri/upstream-version.json` 的 `version` 与固定上游 `commit`。它记录已同步的上游基线，独立于自用发布版本号；只检查或获取上游时不得更新。当前基线为已合入的 `v4.0.61` / `2773c2fee01245384f3eafdd8cf0339f2baf7248`。
+完成源码同步后，同时更新 `src-tauri/upstream-version.json` 的 `version` 与固定上游 `commit`。它记录已同步的上游基线，独立于自用发布版本号；只检查或获取上游时不得更新。当前基线为已合入的 `v4.0.66` / `72f771a66f8aedafb08afe6332881ed6c99e96f9`。
 
 应用每次检查自身更新时也检查上游稳定版发布，两边互不影响。设置 → 关于列出高于该基线的所有稳定版完整发布说明，并提醒评估拉取源码；不会自动合并源码或安装上游程序。
 
@@ -359,4 +359,15 @@ Windows 符号链接测试需要相应权限。若在创建测试链接时返回
 - 纳入上游 v4.0.57–v4.0.61 更新：Claude Code 聚合分档模型、Codex / Grok Build 接入 Gemini Native 协议、发往 ChatGPT 官方后端的 zstd 请求体压缩、Codex/Claude/Antigravity 桌面版一键重启、modelinfo.dev 模型定价源与 DeepSeek 峰谷计价、请求日志思考强度与 Codex Fast/长上下文标识、额度消耗快慢开关与真实计费周期、DeepSeek Harness Desktop 与 OpenCode Desktop 识别保护、Scoop 全局更新权限与 Codex 平台包预检、OpenClaw 新版 SQLite 会话及 CSP `blob:` 图片放行，以及 GLM-5.4 / Step 5 / Qwen4 Max / GPT-6.3 Astra / Kimi K3.1 Pro 等保留预设升级。
 - 将上游 ChatGPT zstd 请求体压缩及会话级降级重试接入自用 `UpstreamTransport`，同时兼容普通转发、代理脚本 `next()` 与独立 `proxy-events.db` 详细日志；在 `proxy::error_mapper` 补齐 `ProxyError::ScriptError => 502` 穷尽映射；保留自用更新源 `cloud-wyf/cc-switch`、拆分后的项目/上游更新检查、签名公钥、应用标识、Windows x64 CI 与发布流程、Antigravity `streamOff` 开关、CLI 网络模式与实时进度通道、数据库 v19–v33 迁移历史及自用预设白名单（未恢复 `.github/labeler.yml` 与推广预设，相关表单测试改用独立测试 fixture 并更新 GLM-5.4 金标快照）。
 - 本机门禁全量通过：版本校验、`pnpm typecheck`、全量 `pnpm format:check`、前端 437 个测试文件共 5,375 项测试（含补齐修复后的 5 个文件 128 项及不变量/摘要/README 一致性测试）、renderer 生产构建、`cargo fmt --check`、Windows x64 `cargo clippy --locked --jobs 1 -- -D warnings`、Windows x64 后端库测试 6,063 项通过（16 项按既有规则忽略）与集成测试 253 项通过（1 项按既有 Windows 符号链接规则忽略），合计 6,316 项后端测试零失败通过。验证日志位于 `release/v4.0.62-1/validation/`。
+
+### 2026-12-31：同步 v4.0.66 稳定版并发布 v4.0.67-1
+
+- 同步前自用提交：`97ad8e13cf`；上游最新稳定 Release：`v4.0.66`，固定提交：`72f771a66f8aedafb08afe6332881ed6c99e96f9`；共同基线：`2773c2fee01245384f3eafdd8cf0339f2baf7248`（`v4.0.61`）。共纳入 219 个上游提交，28 个冲突文件逐项处理；保留真实合并父提交，不纳入稳定版之后未发布的 main。
+- 四处应用版本统一为 `4.0.67-1`，更新上游基线、原字节 `README_UPSTREAM.md` 和四语应用内摘要。吸收上游依赖 features 和体积优化，基于上游锁文件重建自用依赖，冻结锁文件安装通过。
+- 纳入 Windows 会话恢复、自定义隐私规则、Excel / CSV 用量导出、未定价入口、应用启用/隐藏/停用、Step Code、Grok Build Desktop、WorkBuddy Code 更名、葡语界面，以及流式错误、用量累计、Codex 工具/账号/压缩与数据库恢复等修复。
+- 保留原应用标识、公钥、自用更新与 Windows x64 CI / 发布流程、代理脚本、详细日志、CLI 网络模式和实时进度、Codex 公共/私有配置层及共享路由生命周期。OAuth 刷新重试接入自用传输；工具探测保留执行阶段的最小探测，并吸收上游错误区分、Windows PATH 处理与同名外部工具过滤。上游权限测试按已确认的私有覆盖优先规则适配；启动恢复会完成已关闭功能的退出，并只在无人使用时回收服务，保留普通启动时已运行的服务。
+- 自用数据库 v19–v33 保持原样，追加 v33→v34 的 Step Code 开关。升级前备份门禁先于表变更；日志迁移仍在删除旧主库日志之前完成；分批 vacuum 同时处理 main 和 events。回退旧版需要恢复升级前主库备份。
+- Step Code 登记到构建期预设拦截表，保留官方入口和现有允许厂商。未恢复上游多平台发布与产品推广入口；经用户确认删除不被个人版调用的上游签名 Action 及其 Apple / Action 专属测试。
+- 本地验证：全量前端覆盖 450 个测试文件、5,708 项测试；初次 4 项失败修正后，9 个受影响及约束测试文件共 203 项复查全部通过。最终 TypeScript、全量格式、renderer 构建与 Windows x64 Clippy 通过。默认并行后端库测试 6,468 项通过（16 项既有忽略），集成测试 262 项通过（1 项既有 Windows 符号链接权限忽略），合计 6,730 项零失败通过；最终 Rust 门禁 3 项全部通过。
+- 过程日志、临时脚本与下载核验资料统一放入本次任务目录，任务完成后删除；不安装或启动新版，不操作日常配置数据库。
 

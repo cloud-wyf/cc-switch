@@ -16,6 +16,7 @@ import { universalProviderPresets as upstreamUniversal } from "./universalProvid
 import { kimiProviderPresets as upstreamKimi } from "./kimiProviderPresets";
 import { ompProviderPresets as upstreamOmp } from "./ompProviderPresets";
 import { dshProviderPresets as upstreamDsh } from "./dshProviderPresets";
+import { stepcodeProviderPresets as upstreamStepcode } from "./stepcodeProviderPresets";
 
 import { copilotProviderPresets as upstreamCopilot } from "./copilotProviderPresets";
 import { workbuddyProviderPresets as upstreamWorkBuddy } from "./workbuddyProviderPresets";
@@ -93,6 +94,12 @@ export const mcodeProviderPresets = retain(upstreamMcode, RETAINED);
 export const kimiProviderPresets = retain(upstreamKimi, RETAINED);
 export const ompProviderPresets = retain(upstreamOmp, RETAINED);
 export const dshProviderPresets = retain(upstreamDsh, RETAINED);
+export const stepcodeProviderPresets = retain(upstreamStepcode, [
+  "Step Plan Official",
+  ...RETAINED.filter((name) =>
+    upstreamStepcode.some((preset) => preset.name === name),
+  ),
+]);
 
 export const copilotProviderPresets = retain(
   upstreamCopilot,
@@ -123,7 +130,7 @@ export const universalProviderPresets = [
 ];
 
 export const codebuddyProviderPresets = retain(upstreamCodebuddy, [
-  "CodeBuddy Official",
+  "WorkBuddy Code Official",
   ...RETAINED.filter((name) =>
     upstreamCodebuddy.some((preset) => preset.name === name),
   ),
