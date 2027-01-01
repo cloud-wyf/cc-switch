@@ -1,5 +1,31 @@
 //! The DeepSeek account login shared by DSH Web and Desktop.
 
+#[tauri::command]
+pub fn dsh_web_status() -> crate::services::dsh_web::DshWebStatus {
+    crate::services::dsh_web::status()
+}
+
+#[tauri::command]
+pub async fn start_dsh_web(
+    app: tauri::AppHandle,
+) -> Result<crate::services::dsh_web::DshWebStatus, String> {
+    crate::services::dsh_web::start(&app).await
+}
+
+#[tauri::command]
+pub async fn stop_dsh_web(
+    app: tauri::AppHandle,
+) -> Result<crate::services::dsh_web::DshWebStatus, String> {
+    crate::services::dsh_web::stop(&app).await
+}
+
+#[tauri::command]
+pub async fn open_dsh_web(
+    app: tauri::AppHandle,
+) -> Result<crate::services::dsh_web::DshWebStatus, String> {
+    crate::services::dsh_web::open(&app).await
+}
+
 /// The DeepSeek account (OAuth) login shared by DSH Web and Desktop, with profile and balance.
 #[tauri::command]
 pub async fn dsh_account_status(

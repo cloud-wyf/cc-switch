@@ -1,4 +1,13 @@
 {
+  "dshWeb": {
+    "start": "启动 dsh",
+    "stop": "停止 dsh",
+    "starting": "启动中…",
+    "stopping": "停止中…",
+    "open": "打开网页",
+    "failed": "无法启动 dsh",
+    "backgroundHint": "关闭主窗口后继续运行；完全退出 CC Switch 时停止 dsh。"
+  },
   "provider": {
     "scriptInactive": "脚本未生效",
     "scriptInactiveHint": "该供应商启用了代理脚本，但当前应用未开启本地路由，请求不会经过脚本。",

@@ -1935,6 +1935,10 @@ pub fn run() {
             commands::get_claude_login_switch,
             commands::kimi_oauth_status,
             commands::dsh_account_status,
+            commands::dsh_web_status,
+            commands::start_dsh_web,
+            commands::stop_dsh_web,
+            commands::open_dsh_web,
             commands::dsh_account_sign_out,
             commands::dsh_account_login_start,
             commands::dsh_account_login_poll,
@@ -2090,6 +2094,8 @@ pub fn run() {
 /// 把接上代理的客户端都指回直连（模式和代理路由保留，下次启动再接上），再停止代理。
 /// 客户端不能一直指着代理：开机自启默认关闭，CC Switch 一关客户端就连不上了。
 pub async fn cleanup_before_exit(app_handle: &tauri::AppHandle) {
+    // Only a real exit reaches this cleanup; hiding the main window keeps DSH alive.
+    crate::services::dsh_web::shutdown().await;
     // 「添加账号」登到一半就退出：写回被临时清空的 agy 登录
     if let Some(agy) = app_handle.try_state::<commands::AgyAccountState>() {
         agy.0.abandon_pending_logins().await;

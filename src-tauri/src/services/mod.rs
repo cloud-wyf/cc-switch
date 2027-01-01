@@ -13,6 +13,7 @@ pub(crate) mod codex_workspaces;
 pub mod coding_plan;
 pub mod desktop_app;
 pub mod dsh_account;
+pub mod dsh_web;
 pub mod env_checker;
 pub mod env_manager;
 pub mod exchange_rates;

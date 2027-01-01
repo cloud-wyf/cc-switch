@@ -106,6 +106,7 @@ import { WindowControls } from "@/components/shell/WindowControls";
 import { APP_DISPLAY_NAME, AppGlyph } from "@/components/shell/AppGlyph";
 import { ProfileSwitcher } from "@/components/profiles/ProfileSwitcher";
 import { ProviderList } from "@/components/providers/ProviderList";
+import { DshWebControls } from "@/components/providers/DshWebControls";
 import {
   hasOpencodeDefinition,
   isNativeOpencodeConfig,
@@ -1678,6 +1679,7 @@ function App() {
             (settingsData?.showProfileSwitcher ?? false) && (
               <ProfileSwitcher activeApp={activeApp} />
             )}
+          {activeApp === "dsh" && <DshWebControls />}
           {activeApp === "hermes" && (
             <Button
               variant="quiet"

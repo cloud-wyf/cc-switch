@@ -10,6 +10,41 @@ fn en() -> TrayTexts {
     TrayTexts::from_language("en")
 }
 
+#[test]
+fn dsh_actions_are_available_without_any_provider() {
+    let snapshot = snapshot(AppType::Dsh, TrayMode::Additive, Vec::new());
+    let TrayEntry::Submenu { children, .. } = app_entry(&en(), &snapshot, now()) else {
+        panic!("DSH must retain its runtime controls even with no providers");
+    };
+    assert!(children.iter().any(|entry| matches!(entry,
+        TrayEntry::Item { id, enabled: true, .. } if id == "dsh_web_start"
+    )));
+    assert!(children.iter().any(|entry| matches!(entry,
+        TrayEntry::Item { id, enabled: true, .. } if id == "dsh_web_open"
+    )));
+}
+
+#[test]
+fn dsh_menu_tracks_running_and_transition_states() {
+    use crate::services::dsh_web::{DshWebPhase, DshWebStatus};
+    for (phase, label, enabled) in [
+        (DshWebPhase::Stopped, "Start dsh", true),
+        (DshWebPhase::Starting, "Starting…", false),
+        (DshWebPhase::Running, "Stop dsh", true),
+        (DshWebPhase::Stopping, "Stopping…", false),
+    ] {
+        let entries = dsh_web_entries(&en(), &DshWebStatus { phase, error: None });
+        assert!(
+            matches!(&entries[0], TrayEntry::Item { text, enabled: actual, .. }
+            if text == label && *actual == enabled)
+        );
+        assert!(
+            matches!(&entries[1], TrayEntry::Item { enabled: actual, .. }
+            if *actual == enabled)
+        );
+    }
+}
+
 fn zh() -> TrayTexts {
     TrayTexts::from_language("zh")
 }

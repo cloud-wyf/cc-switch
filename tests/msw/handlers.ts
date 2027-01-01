@@ -50,6 +50,9 @@ const withJson = async <T>(request: Request): Promise<T> => {
 const success = <T>(payload: T) => HttpResponse.json(payload as any);
 
 export const handlers = [
+  http.post(`${TAURI_ENDPOINT}/dsh_web_status`, () =>
+    HttpResponse.json({ phase: "stopped", error: null }),
+  ),
   http.post(`${TAURI_ENDPOINT}/get_auto_update_status`, () =>
     success({
       supported: true,

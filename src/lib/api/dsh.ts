@@ -1,5 +1,10 @@
 import { invoke } from "@tauri-apps/api/core";
 
+export interface DshWebStatus {
+  phase: "stopped" | "starting" | "running" | "stopping";
+  error: string | null;
+}
+
 export interface DshAccountProfile {
   id: string | null;
   name: string | null;
@@ -46,6 +51,10 @@ export interface DshLoginStart {
 }
 
 export const dshApi = {
+  webStatus: () => invoke<DshWebStatus>("dsh_web_status"),
+  startWeb: () => invoke<DshWebStatus>("start_dsh_web"),
+  stopWeb: () => invoke<DshWebStatus>("stop_dsh_web"),
+  openWeb: () => invoke<DshWebStatus>("open_dsh_web"),
   /** `remote` 为 false 时不联网，只读本机登录 */
   accountStatus: (remote: boolean) =>
     invoke<DshAccountStatus>("dsh_account_status", { remote }),

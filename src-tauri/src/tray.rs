@@ -77,6 +77,11 @@ static TRAY_SECTION_SUBMENUS: LazyLock<Mutex<HashMap<AppType, Submenu<tauri::Wry
 pub struct TrayTexts {
     pub show_main: &'static str,
     pub lightweight_mode: &'static str,
+    pub dsh_start: &'static str,
+    pub dsh_stop: &'static str,
+    pub dsh_starting: &'static str,
+    pub dsh_stopping: &'static str,
+    pub dsh_open: &'static str,
     pub quit: &'static str,
     /// 有应用在用路由服务时的「退出」：写明后果（客户端指回直连、路由服务停止，下次打开自动接回）。
     pub quit_stops_routing: &'static str,
@@ -222,6 +227,11 @@ impl TrayTexts {
             "en" => Self {
                 show_main: "Open CC Switch",
                 lightweight_mode: "Lightweight mode",
+                dsh_start: "Start dsh",
+                dsh_stop: "Stop dsh",
+                dsh_starting: "Starting…",
+                dsh_stopping: "Stopping…",
+                dsh_open: "Open Web UI",
                 quit: "Quit CC Switch",
                 quit_stops_routing: "Quit CC Switch (stops the routing service)",
                 install_update: "Restart to update to v{version}",
@@ -296,6 +306,11 @@ impl TrayTexts {
             "ko" => Self {
                 show_main: "CC Switch 열기",
                 lightweight_mode: "경량 모드",
+                dsh_start: "dsh 시작",
+                dsh_stop: "dsh 중지",
+                dsh_starting: "시작 중…",
+                dsh_stopping: "중지 중…",
+                dsh_open: "웹 UI 열기",
                 quit: "CC Switch 종료",
                 quit_stops_routing: "CC Switch 종료 (라우팅 서비스 중지)",
                 install_update: "재시작하여 v{version}(으)로 업데이트",
@@ -368,6 +383,11 @@ impl TrayTexts {
             "de" => Self {
                 show_main: "CC Switch öffnen",
                 lightweight_mode: "Lightweight-Modus",
+                dsh_start: "dsh starten",
+                dsh_stop: "dsh stoppen",
+                dsh_starting: "Startet…",
+                dsh_stopping: "Stoppt…",
+                dsh_open: "Weboberfläche öffnen",
                 quit: "CC Switch beenden",
                 quit_stops_routing: "CC Switch beenden (Routing-Dienst wird gestoppt)",
                 install_update: "Neu starten und auf v{version} aktualisieren",
@@ -442,6 +462,11 @@ impl TrayTexts {
             "ru" => Self {
                 show_main: "Открыть CC Switch",
                 lightweight_mode: "Облегчённый режим",
+                dsh_start: "Запустить dsh",
+                dsh_stop: "Остановить dsh",
+                dsh_starting: "Запуск…",
+                dsh_stopping: "Остановка…",
+                dsh_open: "Открыть веб-интерфейс",
                 quit: "Выйти из CC Switch",
                 quit_stops_routing: "Выйти из CC Switch (служба маршрутизации остановится)",
                 install_update: "Перезапустить и обновить до v{version}",
@@ -514,6 +539,11 @@ impl TrayTexts {
             "tr" => Self {
                 show_main: "CC Switch'i aç",
                 lightweight_mode: "Hafif mod",
+                dsh_start: "dsh başlat",
+                dsh_stop: "dsh durdur",
+                dsh_starting: "Başlatılıyor…",
+                dsh_stopping: "Durduruluyor…",
+                dsh_open: "Web arayüzünü aç",
                 quit: "CC Switch'ten çık",
                 quit_stops_routing: "CC Switch'ten çık (yönlendirme hizmeti durur)",
                 install_update: "Yeniden başlat ve v{version} sürümüne güncelle",
@@ -586,6 +616,11 @@ impl TrayTexts {
             "ja" => Self {
                 show_main: "CC Switch を開く",
                 lightweight_mode: "軽量モード",
+                dsh_start: "dsh を起動",
+                dsh_stop: "dsh を停止",
+                dsh_starting: "起動中…",
+                dsh_stopping: "停止中…",
+                dsh_open: "Web UI を開く",
                 quit: "CC Switch を終了",
                 quit_stops_routing: "CC Switch を終了（ルーティングサービスが停止します）",
                 install_update: "再起動して v{version} に更新",
@@ -660,6 +695,11 @@ impl TrayTexts {
             "zh-TW" => Self {
                 show_main: "開啟 CC Switch",
                 lightweight_mode: "輕量模式",
+                dsh_start: "啟動 dsh",
+                dsh_stop: "停止 dsh",
+                dsh_starting: "啟動中…",
+                dsh_stopping: "停止中…",
+                dsh_open: "開啟網頁",
                 quit: "退出 CC Switch",
                 quit_stops_routing: "退出 CC Switch（路由服務會停止）",
                 install_update: "重新啟動並更新到 v{version}",
@@ -732,6 +772,11 @@ impl TrayTexts {
             "pt-BR" => Self {
                 show_main: "Abrir CC Switch",
                 lightweight_mode: "Modo leve",
+                dsh_start: "Iniciar dsh",
+                dsh_stop: "Parar dsh",
+                dsh_starting: "Iniciando…",
+                dsh_stopping: "Parando…",
+                dsh_open: "Abrir interface Web",
                 quit: "Sair do CC Switch",
                 quit_stops_routing: "Sair do CC Switch (interrompe o serviço de roteamento)",
                 install_update: "Reiniciar para atualizar para v{version}",
@@ -807,6 +852,11 @@ impl TrayTexts {
             _ => Self {
                 show_main: "打开 CC Switch",
                 lightweight_mode: "轻量模式",
+                dsh_start: "启动 dsh",
+                dsh_stop: "停止 dsh",
+                dsh_starting: "启动中…",
+                dsh_stopping: "停止中…",
+                dsh_open: "打开网页",
                 quit: "退出 CC Switch",
                 quit_stops_routing: "退出 CC Switch（路由服务会停止）",
                 install_update: "重启并更新到 v{version}",
@@ -2966,6 +3016,36 @@ fn has_modes(app: &AppType) -> bool {
     app.spec().route_mode && crate::scope::Feature::Routing.enabled()
 }
 
+fn dsh_web_entries(
+    texts: &TrayTexts,
+    status: &crate::services::dsh_web::DshWebStatus,
+) -> Vec<TrayEntry> {
+    use crate::services::dsh_web::DshWebPhase;
+    let busy = matches!(status.phase, DshWebPhase::Starting | DshWebPhase::Stopping);
+    let (id, text) = match status.phase {
+        DshWebPhase::Stopped => ("dsh_web_start", texts.dsh_start),
+        DshWebPhase::Starting => ("dsh_web_start", texts.dsh_starting),
+        DshWebPhase::Running => ("dsh_web_stop", texts.dsh_stop),
+        DshWebPhase::Stopping => ("dsh_web_stop", texts.dsh_stopping),
+    };
+    let mut entries = vec![
+        TrayEntry::Item {
+            id: id.to_owned(),
+            text: text.to_owned(),
+            enabled: !busy,
+        },
+        TrayEntry::Item {
+            id: "dsh_web_open".to_owned(),
+            text: texts.dsh_open.to_owned(),
+            enabled: !busy,
+        },
+    ];
+    if let Some(error) = &status.error {
+        entries.push(TrayEntry::label("info:dsh:web:error", error.clone()));
+    }
+    entries
+}
+
 fn app_children(
     texts: &TrayTexts,
     snapshot: &AppSnapshot,
@@ -2973,6 +3053,11 @@ fn app_children(
 ) -> Vec<TrayEntry> {
     let app = snapshot.app.as_str();
     let mut children = Vec::new();
+
+    if snapshot.app == AppType::Dsh {
+        children.extend(dsh_web_entries(texts, &crate::services::dsh_web::status()));
+        children.push(TrayEntry::Separator);
+    }
 
     let header = match snapshot.mode {
         TrayMode::Direct if !has_modes(&snapshot.app) => None,
@@ -3042,7 +3127,7 @@ fn app_entry(
     now: chrono::DateTime<chrono::Local>,
 ) -> TrayEntry {
     let app = snapshot.app.as_str();
-    if snapshot.providers.is_empty() {
+    if snapshot.providers.is_empty() && snapshot.app != AppType::Dsh {
         return TrayEntry::item(
             format!("nav:add:{app}"),
             format!("{} · {}", snapshot.app.display_name(), texts.add_provider),
@@ -3500,9 +3585,7 @@ pub(crate) fn collect_panel_model(app_state: &AppState) -> Result<PanelModel, Ap
             checked_text: (snapshot.mode == TrayMode::Additive).then_some(texts.added_label),
             attention: snapshot.needs_attention.then_some(texts.needs_attention),
             quota,
-            add_id: snapshot
-                .providers
-                .is_empty()
+            add_id: (snapshot.providers.is_empty() && snapshot.app != AppType::Dsh)
                 .then(|| format!("nav:add:{app}")),
             add_text: texts.add_provider.to_string(),
             rows,
@@ -4447,6 +4530,20 @@ pub fn handle_tray_menu_event(app: &tauri::AppHandle, event_id: &str) {
             } else if let Err(e) = crate::lightweight::enter_lightweight_mode(app) {
                 log::error!("进入轻量模式失败: {e}");
             }
+        }
+        "dsh_web_start" | "dsh_web_stop" | "dsh_web_open" => {
+            let app = app.clone();
+            let action = event_id.to_owned();
+            tauri::async_runtime::spawn(async move {
+                let result = match action.as_str() {
+                    "dsh_web_start" => crate::services::dsh_web::start(&app).await,
+                    "dsh_web_stop" => crate::services::dsh_web::stop(&app).await,
+                    _ => crate::services::dsh_web::open(&app).await,
+                };
+                if let Err(error) = result {
+                    log::warn!("托盘 dsh 操作失败：{error}");
+                }
+            });
         }
         "quit" => {
             log::info!("退出应用");

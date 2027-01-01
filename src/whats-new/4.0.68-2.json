@@ -1,0 +1,26 @@
+{
+  "version": "4.0.68-2",
+  "items": [
+    {
+      "type": "new",
+      "zh": "dsh 页面与托盘新增启动、停止和打开网页入口",
+      "zh-TW": "dsh 頁面與系統匣新增啟動、停止和開啟網頁入口",
+      "en": "Start, stop, and open dsh Web from its page or the system tray",
+      "ja": "dsh ページとトレイに起動・停止・Web を開く操作を追加"
+    },
+    {
+      "type": "improve",
+      "zh": "dsh 在后台运行，关闭主窗口后无需保留终端",
+      "zh-TW": "dsh 在背景執行，關閉主視窗後無須保留終端機",
+      "en": "dsh runs in the background and keeps running when the main window closes",
+      "ja": "dsh をバックグラウンドで実行し、メイン画面を閉じても継続"
+    },
+    {
+      "type": "improve",
+      "zh": "完全退出 CCS 时自动停止其启动的 dsh 及子进程",
+      "zh-TW": "完全退出 CCS 時自動停止其啟動的 dsh 與子程序",
+      "en": "Fully exiting CCS stops the dsh process tree it started",
+      "ja": "CCS の完全終了時に自身が起動した dsh と子プロセスを停止"
+    }
+  ]
+}

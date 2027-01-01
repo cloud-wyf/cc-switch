@@ -13,7 +13,17 @@ DeepSeek Harness 的应用 ID 为 `dsh`，命令为 `dsh`，npm 包为 `@deepsee
 
 安装和升级保留 npm 的 `--engine-strict`，由 npm 校验发布包及依赖的运行时要求并报告兼容性错误。
 
-安装后在终端运行 `dsh web` 打开官方 Web 界面。
+安装后可从 DeepSeek Harness 页头或系统托盘打开 Web 界面，也可在终端运行 `dsh web`。
+
+## 后台 Web 服务
+
+DeepSeek Harness 页头提供「启动 dsh / 停止 dsh」和「打开网页」。打开网页会按需启动服务，
+然后打开 DSH 发布的浏览器登录链接；重复点击不会创建第二个服务。托盘中的 DeepSeek Harness
+子菜单提供相同操作，没有供应商时也能使用。
+
+服务在后台运行，不需要 PowerShell 窗口。关闭 CCS 主窗口或进入轻量模式时继续运行；
+完全退出 CCS 时停止由 CCS 启动的服务及其子进程。启动失败或超时会显示错误，可重新启动。
+网页仅监听本机回环地址，端口由系统分配；浏览器登录链接仅保留在后端内存中。
 
 ## 供应商与模型
 

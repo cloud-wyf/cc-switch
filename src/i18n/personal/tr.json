@@ -1,4 +1,13 @@
 {
+  "dshWeb": {
+    "start": "dsh başlat",
+    "stop": "dsh durdur",
+    "starting": "Başlatılıyor…",
+    "stopping": "Durduruluyor…",
+    "open": "Web arayüzünü aç",
+    "failed": "dsh başlatılamadı",
+    "backgroundHint": "Ana pencere kapatıldığında çalışmaya devam eder. CC Switch'ten çıkınca dsh durur."
+  },
   "claudeDesktop": {
     "modelMappingOffHint": "Doğrudan bağlantı yalnızca sağlayıcı Claude Desktop'ın üç rol kimliğini (claude-sonnet-* / claude-opus-* / claude-haiku-*) kabul ediyorsa çalışır; diğer model adları veya bir proxy betiği gerekiyorsa Yerel Yönlendirme'yi seçin.",
     "modelMappingOnHint": "Claude Desktop yalnızca claude-sonnet-* / claude-opus-* / claude-haiku-* rol kimliklerini kabul eder. Model Eşleme modunda Claude Desktop, CC Switch yönlendirme hizmetine bağlanır; CC Switch bu rolleri gerçek sağlayıcı modellerine eşler. Proxy betikleri de yalnızca bu modda çalışır."

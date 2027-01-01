@@ -1,4 +1,13 @@
 {
+  "dshWeb": {
+    "start": "Start dsh",
+    "stop": "Stop dsh",
+    "starting": "Starting…",
+    "stopping": "Stopping…",
+    "open": "Open Web UI",
+    "failed": "Unable to start dsh",
+    "backgroundHint": "Keeps running when the main window is closed. Quitting CC Switch stops dsh."
+  },
   "provider": {
     "scriptInactive": "Script inactive",
     "scriptInactiveHint": "This provider has a proxy script enabled, but local routing is off for this app, so requests bypass the script.",

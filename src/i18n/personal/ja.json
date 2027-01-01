@@ -1,4 +1,13 @@
 {
+  "dshWeb": {
+    "start": "dsh を起動",
+    "stop": "dsh を停止",
+    "starting": "起動中…",
+    "stopping": "停止中…",
+    "open": "Web UI を開く",
+    "failed": "dsh を起動できません",
+    "backgroundHint": "メインウィンドウを閉じても動作します。CC Switch を終了すると dsh も停止します。"
+  },
   "provider": {
     "scriptInactive": "スクリプト未適用",
     "scriptInactiveHint": "このプロバイダーはプロキシスクリプトを有効にしていますが、このアプリのローカルルーティングがオフのため、リクエストはスクリプトを通りません。",
